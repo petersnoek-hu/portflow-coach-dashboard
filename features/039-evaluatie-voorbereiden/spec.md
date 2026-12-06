@@ -1,6 +1,8 @@
 # 039 – Evaluatie voorbereiden
 
 **Status:** klaar <!-- idee | uitgewerkt | in bouw | klaar -->
+
+> **Let op:** de indeling van deze pagina is vervangen door [spec 055](../055-evaluatie-invullen/spec.md). De kaart met het verzoek (F1, behalve het kruimelpad), F2, F3, F7, F8, F11, F12 en F13 (Vorige / Volgende) staan niet meer op de evaluatiepagina (wel op de studentpagina); de LEF-tekst (F10) staat bij de niveaukeuze rechts.
 **Laatst bijgewerkt:** 2026-11-22
 
 ## Doel
@@ -82,3 +84,4 @@ Geen eigen ontwerp; in de stijl van de studentpagina ([spec 032](../032-studentp
 - 2026-11-23 – F4 gewijzigd op verzoek van de gebruiker: "Behaald" naast "Student vraagt" weggehaald (verwarrend)
 - 2026-11-23 – F1 gewijzigd op verzoek van de gebruiker: het kruimelpad toont ook de naam van de student ("Evaluaties › Lotte de Vries › <titel>", verzonnen naam), met een link naar de studentpagina
 - 2026-12-05 – aangevuld vanuit [spec 037](../037-evaluaties-lezen/spec.md), F9: onder de toelichting van de student staan ook de algemene toelichtingen bij de zelfevaluatie en de beoordelingen; bij een verzoek aan een ander de toelichting bij het verzoek, als Portflow die geeft
+- 2026-12-06 – indeling vervangen door [spec 055](../055-evaluatie-invullen/spec.md): twee delen (uitleg en bestanden links, eigen beoordeling rechts); stand van zaken, weekgrafiek, bewijsstukkentijdlijn, bewijsstukken, eerdere evaluaties en feedbackvragen per vaardigheid staan niet meer op deze pagina

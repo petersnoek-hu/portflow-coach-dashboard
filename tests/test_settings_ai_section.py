@@ -1,4 +1,4 @@
-"""Tests for spec 050: Instellingen does not wait for Ollama; the section AI-advies follows separately.
+"""Tests for spec 050: Instellingen does not wait for Ollama; the section AI-overzicht follows separately.
 A fake Ollama; invented names."""
 
 import unittest
@@ -18,7 +18,7 @@ class TestSettingsSection(AdviceCase):
         self.assertIn('<details class="card setting" id="ai-advies">', html)   # spec 053
         self.assertIn('data-load-fragment="/instellingen/ollama"', html)
         self.assertIn("Ollama controleren…", html)
-        self.assertNotIn("AI-advies instellen", html)   # the content follows separately
+        self.assertNotIn("AI-overzicht instellen", html)   # the content follows separately
         self.assertEqual(ai_log.recent(self.conn), [])  # F4: no check yet, so no line
 
     def test_saved_message_goes_along(self):   # F2
@@ -31,7 +31,7 @@ class TestSettingsSection(AdviceCase):
         with FakeOllama(running=False):
             html = self.client.get("/instellingen/ollama").get_data(as_text=True)
         self.assertIn("Ollama is niet gevonden op deze laptop.", html)
-        self.assertIn("AI-advies instellen", html)
+        self.assertIn("AI-overzicht instellen", html)
         self.assertIn('id="ai-logboek"', html)   # spec 042: the log is part of the section
         self.assertEqual([(r["topic"], r["ok"]) for r in ai_log.recent(self.conn)], [("Ollama", False)])
 

@@ -1,7 +1,7 @@
-{# Spec 040, F11, F27-F33 and spec 042: the content of the section AI-advies in Instellingen. Loaded after
+{# Spec 040, F11, F27-F33 and spec 042: the content of the section AI-overzicht in Instellingen. Loaded after
    the page by app.js (spec 050), from GET /instellingen/ollama. #}
 <div class="ai-status">
-  {# Spec 053, F4: app.js puts this line in the head of the section AI-advies. #}
+  {# Spec 053, F4: app.js puts this line in the head of the section AI-overzicht. #}
   <span hidden data-setting-summary>{% if ai.ready %}<span class="ai-ok">✓</span> Ollama draait · standaardmodel {{ ai.model }}
     {%- elif ai.version %}Ollama draait · model {{ ai.model }} is nog niet geïnstalleerd
     {%- else %}Ollama is niet gevonden op deze laptop{% endif %}</span>
@@ -13,7 +13,7 @@
   {% if ai.models %}
   <form method="post" action="{{ url_for('ai.save_settings') }}" class="wizard-form">
     <input type="hidden" name="terug" value="instellingen">
-    <label>Standaardmodel
+    <label><span class="model-kind-label kind-language">Taalmodel</span> Standaardmodel voor het advies
       <select name="model">
         {% set names = ai.models|map(attribute="name")|list %}
         {% if ai.model not in names %}<option value="{{ ai.model }}" selected>{{ ai.model }}{% if ai.model == ai_default %} (aangeraden){% endif %} (nog niet gedownload)</option>{% endif %}
@@ -23,8 +23,13 @@
     <button class="button button-secondary" type="submit">Opslaan</button>
     {% if ai_saved %}<span class="ai-ok" role="status">✓ Opgeslagen</span>{% endif %}
   </form>
-  <p class="muted">Op de pagina van een evaluatie staat dit model vooraan; je kunt daar per advies ook een ander model kiezen.</p>
+  <p class="muted">Op de pagina van een evaluatie staat dit model vooraan; je kunt daar per advies ook een ander taalmodel kiezen.</p>
   {% endif %}
+  {# Spec 060, F11: embedding models apart; they cannot write an advice #}
+  <p class="muted"><span class="model-kind-label kind-embedding">Embeddingmodel</span>
+    {% if ai.embedding_models %}{{ ai.embedding_models|map(attribute="name")|join(", ") }} {{ "staat" if ai.embedding_models|length == 1 else "staan" }} ook in Ollama, voor vergelijkbaar werk; {{ "dat schrijft" if ai.embedding_models|length == 1 else "die schrijven" }} geen advies.
+    {% else %}Voor vergelijkbaar werk is een apart embeddingmodel nodig; dat schrijft geen advies.{% endif %}
+    Instellen bij <a href="{{ url_for('ai.setup') }}#embeddings">AI-overzicht instellen › Embeddingmodel</a>.</p>
 
   {# F28: downloading a tested model, or one by name #}
   {# Spec 053, F7: the two long parts fold; open after saving or while downloading. #}
@@ -33,6 +38,7 @@
   <div class="subsetting-body">
   <div class="wizard-pull" data-pull-status="{{ url_for('ai.pull_status') }}" data-pull-hash="ai-advies">
     {% set installed = ai.models|map(attribute="name")|list %}
+    <p class="muted">Taalmodellen voor het advies. Een embeddingmodel download je bij AI-overzicht instellen › Embeddingmodel.</p>
     <table class="ai-models">
       <thead><tr><th>Model</th><th>Grootte</th><th>Geheugen</th><th></th></tr></thead>
       <tbody>
@@ -100,6 +106,7 @@
   </div>
   </details>
   {% endif %}
-  <a class="button button-secondary" href="{{ url_for('ai.setup') }}">AI-advies instellen</a>
+  <a class="button button-secondary" href="{{ url_for('ai.setup') }}">AI-overzicht instellen</a>
+  <a class="button button-secondary" href="{{ url_for('ai.themes_page') }}">Thema's beheren</a>{# spec 062, F1 #}
   {% include "_ai_log.html" %}{# spec 042 #}
 </div>

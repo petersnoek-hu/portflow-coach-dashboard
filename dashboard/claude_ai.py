@@ -1,4 +1,4 @@
-"""AI-advies met Claude via de API (spec 040, F13-F17), with the official Anthropic SDK.
+"""AI-overzicht met Claude via de API (spec 040, F13-F17), with the official Anthropic SDK.
 
 The API key lives only in the local database (like the Portflow token): never in code, logs,
 backups or the browser. Labels are Dutch: they are shown to the user.

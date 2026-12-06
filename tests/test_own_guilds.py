@@ -46,7 +46,7 @@ class OwnGuildsCase(unittest.TestCase):
 
 class TestOptions(OwnGuildsCase):
     def test_a_line_per_own_guild_after_guild_master(self):
-        for path in ("/", "/evaluaties"):
+        for path in ("/",):   # spec 057, F6: Evaluaties has no choice "wie" any more
             with self.subTest(path=path):
                 options = self.options(self.html(path))
                 labels = [label for _, label in options]
@@ -79,11 +79,6 @@ class TestFilter(OwnGuildsCase):
         html = self.html(f="1", wie="gilde-3")
         self.assertIn('value="zichtbaar" selected', html)
         self.assertNotIn("Sem de Wit", html)   # hidden, so not in the standard choice
-
-    def test_evaluations_page_remembers_the_guild(self):
-        self.html("/evaluaties", wie="gilde-1")
-        self.assertIn('value="gilde-1" selected', self.html("/evaluaties"))
-
 
 if __name__ == "__main__":
     unittest.main()

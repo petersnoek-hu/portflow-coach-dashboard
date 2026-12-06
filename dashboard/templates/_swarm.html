@@ -1,0 +1,45 @@
+{# Spec 056: the beeswarm of the students in the table on Overzicht, below the table: one dot per
+   evaluation on the day it was handed in, in the colour of its group. Needs `swarm`, `period`,
+   `period_saved`, `week_kinds` and `week_hidden`. #}
+{% macro short(d) %}{{ d.day }}/{{ d.month }}{% endmacro %}
+<section class="card timeline-card swarm-card" aria-labelledby="swarm-title">
+  <div class="timeline-head">
+    <div>
+      <h2 id="swarm-title">Evaluaties per week</h2>
+      <p class="muted">{{ period }}{% if not period_saved %} (het lopende semester){% endif %},
+        <a href="{{ url_for('pages.settings') }}#semesterperiode">semesterperiode aanpassen</a></p>
+    </div>
+  </div>
+  <div class="live" data-live="week-chart">{# spec 041, F7 #}
+  {# Spec 056: a beeswarm, one dot per evaluation on the day it was handed in, in the colour of its group #}
+  {% if not swarm.all %}
+  <p class="timeline-empty">Nog geen evaluaties in deze semesterperiode.</p>{# spec 029, F5 #}
+  {% elif not swarm.dots %}
+  <p class="timeline-empty">Alle soorten staan uit. Zet een vinkje aan om evaluaties te zien.</p>{# spec 051, F3 #}
+  {% else %}
+  <svg class="swarm" viewBox="0 0 {{ swarm.width }} {{ swarm.height }}" role="img"
+       aria-label="{{ swarm.dots|length }} evaluaties, per dag van indienen">
+    {% for w in swarm.weeks %}
+    <line class="swarm-grid" x1="{{ w.x }}" x2="{{ w.x }}" y1="0" y2="{{ swarm.plot_height }}"></line>
+    <text class="swarm-week" x="{{ w.x + 3 }}" y="{{ swarm.plot_height + 15 }}">W{{ w.number }}</text>
+    <text class="swarm-date" x="{{ w.x + 3 }}" y="{{ swarm.plot_height + 29 }}">{{ short(w.monday) }}</text>
+    {% endfor %}
+    <line class="swarm-axis" x1="0" x2="{{ swarm.width }}" y1="{{ swarm.plot_height }}" y2="{{ swarm.plot_height }}"></line>
+    {% for d in swarm.dots %}
+    {% if d.href %}<a href="{{ d.href }}" class="swarm-link">{% endif %}
+    <circle class="swarm-dot swarm-{{ d.category }}" data-student="{{ d.student }}" cx="{{ d.x }}" cy="{{ d.y }}" r="{{ swarm.radius }}"{% if not d.href %} tabindex="0"{% endif %}><title>{{ d.tip }}</title></circle>
+    {% if d.href %}</a>{% endif %}
+    {% endfor %}
+  </svg>
+  {% endif %}
+  {% if swarm.all %}
+  <p class="timeline-legend swarm-legend" aria-label="Groepen vaardigheden">{# F2 #}
+    <span class="legend-item"><i class="swarm-swatch swarm-product"></i>productvaardigheden</span>
+    <span class="legend-item"><i class="swarm-swatch swarm-social"></i>sociale vaardigheden</span>
+    <span class="legend-item"><i class="swarm-swatch swarm-personal"></i>persoonsvormende vaardigheden</span>
+  </p>
+  {% set swarm_kinds = True %}{% include "_week_legend.html" %}{# F3: the ticks of spec 051, without colour #}
+  {% endif %}
+  </div>
+
+</section>

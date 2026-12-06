@@ -121,39 +121,3 @@ def open_requests(conn: sqlite3.Connection, today: date) -> list[dict]:
             "sort": r["created_at"] or "~",
         })
     return sorted(result, key=lambda r: (r["sort"], r["id"]))   # F2: oldest first
-
-
-def colleague_requests(rows: list[dict], today: date) -> list[dict]:
-    """Spec 052, F2-F5: the open requests of these students (the table rows, so the choice "wie")
-    that lie with a colleague: one item per request, the one waiting longest first. The same rule
-    as the purple cells (`Pending.to_me`, spec 046, F1)."""
-    items: dict[tuple, dict] = {}
-
-    def item(row: dict, pending) -> dict:
-        key = (row["id"], pending.request_id if pending.request_id is not None else (pending.title, pending.date))
-        if key not in items:
-            day = _local_day(pending.date)
-            items[key] = {
-                "id": pending.request_id,
-                "student": row["name"],
-                "initials": initials(row["name"]),
-                "title": pending.title or "Evaluatieverzoek",
-                "skills": [],
-                "full_assessment": False,
-                "with": pending.submitted_to.removeprefix("ingediend "),   # F4: "bij Ruben de Haan"
-                "submitted": day,
-                "waiting": waiting_text((today - day).days) if day else "",
-                "sort": pending.date or "~",
-            }
-        return items[key]
-
-    for row in rows:
-        progress = row["progress"]
-        for code in SKILLS:
-            pending = progress.cells[code].pending
-            if pending and not pending.to_me:
-                item(row, pending)["skills"].append(code)
-        for pending in progress.full_requests:   # spec 030, F4: one line "Assessment ingeleverd"
-            if not pending.to_me:
-                item(row, pending)["full_assessment"] = True
-    return sorted(items.values(), key=lambda r: (r["sort"], r["student"].casefold()))   # F5

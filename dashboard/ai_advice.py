@@ -1,4 +1,4 @@
-"""AI-advies bij een evaluatie (spec 040): collect the material of one review request, replace the
+"""AI-overzicht bij een evaluatie (spec 040): collect the material of one review request, replace the
 names, ask the local model (Ollama) for an advice per skill, check the answer and keep the last one.
 
 Everything stays on the laptop: Portflow is only asked for the evidence (as on the evaluation page),
@@ -25,15 +25,29 @@ BUDGET_CHARS = 80000        # F8: about 3.5 characters per token; the default, F
 MAX_IMAGES = 6
 MAX_IMAGE_BYTES = 4 * 1024 * 1024
 
-SYSTEM = (
-    "Je helpt een coach of gildemeester van de HBO-ICT-opleiding Open-ICT bij het voorbereiden van een beoordeling. "
-    "Geef per gevraagde vaardigheid een advies over het niveau: 0 is startniveau, daarna 1 tot en met 4. "
-    "De LEF-teksten zijn de maatstaf: een niveau past als het materiaal laat zien wat de LEF-tekst van dat niveau beschrijft. "
-    "Baseer je alleen op het aangeleverde materiaal. Verzin niets: noem alleen bewijsstukken, feedback en handelingen die in "
-    "het materiaal staan, en noem bewijsstukken bij hun naam. Ontbreekt er bewijs, zeg dat dan. "
-    "Schrijf in het Nederlands, kort, ontwikkelingsgericht en niet beoordelend, gericht aan de coach. "
-    "Geef bij 'ontbreekt' wat er nog ontbreekt voor het gevraagde niveau of wat de student kan doen om verder te komen. "
-    "Het is een advies: de coach of gildemeester beslist."
+SYSTEM = (   # spec 061, F3: an overview, no level; based on the user's own instruction
+    "Je helpt een coach of gildemeester van de HBO-ICT-opleiding Open-ICT in Utrecht bij het voorbereiden van een "
+    "beoordeling. Geef in je eerste antwoord per gevraagde vaardigheid een overzicht in deze volgorde:\n"
+    "1. Een kort overzicht van wat de student heeft gedaan. Is er eerder een evaluatie geweest, noem dan het verschil "
+    "ten opzichte van de vorige evaluatie(s): beschrijf het verschil in wat de student deed en hoe de student "
+    "redeneert, niet in niveaus.\n"
+    "2. Een vertaalslag van de argumentatielijn in de zelfevaluatie: waarom denkt de student een bepaald niveau "
+    "te hebben bereikt?\n"
+    "3. Welke feedback heeft de student ontvangen op de bewijsstukken die de student noemt (positief, neutraal of "
+    "negatief)?\n\n"
+    "Je schrijft voor de coach of gildemeester. Geef geen niveau-indicatie: de coach of gildemeester wil weten wat de "
+    "student heeft gedaan en hoe het interne beeld van de student eruitziet. Wat was het gedachtegoed?\n\n"
+    "Schrijfstijl:\n"
+    "- Vermijd vage woorden (weasel words).\n"
+    "- Hak het op in hoofdstukken.\n"
+    "- Noem geen LEF-niveaus; je mag wel LEF-omschrijvingen uitlichten.\n"
+    "- Kijk verder dan de letterlijke LEF-omschrijving: ook naar de filosofie achter de vaardigheid.\n"
+    "- Je rol is niet de student te verdedigen, maar de coach of gildemeester informatie te geven, zodat die minder "
+    "hoeft te lezen.\n"
+    "- Je mag citeren uit het werk van de student. Vermeld dan tussen haakjes waar het citaat stond, bijvoorbeeld "
+    "\"citaat\" (dit stond in document x, of in de feedback bij x).\n"
+    "- Baseer je alleen op het aangeleverde materiaal en verzin niets.\n"
+    "- Antwoord in het Nederlands, in Markdown."
 )
 
 
@@ -57,15 +71,15 @@ def skill_prompts(database: str) -> dict[str, str]:
     return result
 
 
-def schema(codes: list[str], difference: bool = True) -> dict:
-    """F5: the fixed answer of the model; with `difference` (F25) also how the advice compares with the
-    assessor's own judgment."""
-    fields = {"code": {"type": "string", "enum": codes},
-              "niveau": {"type": "integer", "enum": [0, 1, 2, 3, 4]},
-              "onderbouwing": {"type": "string"},
-              "ontbreekt": {"type": "string"}}
-    if difference:
-        fields["verschil"] = {"type": "string"}
+# Spec 061, F2: the model only sees the field names of the schema, so say what goes in "tekst";
+# without this a model filled in just the name of the skill.
+ANSWER_FORMAT = ('Zet per vaardigheid in het veld "code" de code en in het veld "tekst" het volledige overzicht, '
+                 "in Markdown met de hoofdstukken uit de opdracht. Alleen de naam van de vaardigheid is geen overzicht.")
+
+
+def schema(codes: list[str]) -> dict:
+    """Spec 061, F2: per requested skill a free text in Markdown."""
+    fields = {"code": {"type": "string", "enum": codes}, "tekst": {"type": "string"}}
     return {"type": "object", "required": ["vaardigheden"], "properties": {"vaardigheden": {
         "type": "array", "items": {"type": "object", "required": list(fields), "additionalProperties": False,
                                    "properties": fields}}},
@@ -94,12 +108,12 @@ def parse_choice(key: str, database: str) -> tuple[str, str | None]:
 
 
 def available(database: str, user_name: str | None = None) -> list[dict]:
-    """F14: the AIs that are set up, for the choice on the evaluation page: every model in Ollama apart
+    """F14: the AIs that are set up, for the choice on the evaluation page: every language model in Ollama apart
     (the default first), then Claude, only for the allowed Portflow user (F22)."""
     result = []
     url, default = settings(database)
     try:
-        names = [m["name"] for m in ollama.models(url)]
+        names = [m["name"] for m in ollama.language_models(ollama.models(url))]   # spec 060, F11
     except ollama.OllamaError:
         names = []
     for name in sorted(names, key=lambda n: (n != default, n)):
@@ -198,7 +212,7 @@ def _plain(html_text: str | None) -> str:
 
 
 def _lef_plain(code: str) -> str:
-    parts = []
+    parts = [f"Over de vaardigheid:\n{lef.intro(code)}"] if lef.intro(code) else []   # spec 061, F10
     for level in (1, 2, 3, 4):
         text = lef.level_text(code, level)
         if text:
@@ -210,12 +224,12 @@ def _lef_plain(code: str) -> str:
 def overview(data: dict) -> dict:
     """F2: what goes to the model, as counts (before asking; the files are read while asking)."""
     skills = data["skills"]
-    evidence_ids = {e["id"] for s in skills for e in s["evidence"]}
-    files = {e["id"] for s in skills for e in s["evidence"] if e["raw_kind"] == "file"}
+    evidence_ids = {e["id"] for s in skills for e in s["tagged_evidence"]}   # spec 061, F11
+    files = {e["id"] for s in skills for e in s["tagged_evidence"] if e["raw_kind"] == "file"}
     return {"skills": len(skills), "evidence": len(evidence_ids), "files": len(files),
-            "earlier": sum(len(s["earlier"]) for s in skills),
-            "feedback": sum(1 + t["replies"] for s in skills for t in s["threads"] if t.get("is_request", True)),
-            "remarks": sum(1 for s in skills for t in s["threads"] if not t.get("is_request", True))}   # spec 043, F5
+            "earlier": sum(len(s["earlier_in_period"]) for s in skills),   # spec 061, F9
+            "feedback": sum(1 + t["replies"] for s in skills for t in s["tagged_threads"] if t.get("is_request", True)),
+            "remarks": sum(1 for s in skills for t in s["tagged_threads"] if not t.get("is_request", True))}   # spec 043, F5
 
 
 def collect(conn: sqlite3.Connection, database: str, token: str | None, request_id: int, today: date,
@@ -228,8 +242,8 @@ def collect(conn: sqlite3.Connection, database: str, token: str | None, request_
         raise ollama.OllamaError("Van dit verzoek zijn geen vaardigheden bekend; klik eerst op Verversen.")
     r, student_id = data["request"], data["request"]["student_id"]
     note = conn.execute("SELECT note FROM received_requests WHERE review_request_id = ?", (request_id,)).fetchone()
-    feedback_text = _feedback_texts(conn, student_id, start, end)
-    feedback_short = _feedback_texts(conn, student_id, start, end, short=True)   # F36
+    feedback_text = _feedback_texts(conn, student_id, None, None)   # spec 061, F11: all feedback on tagged evidence
+    feedback_short = _feedback_texts(conn, student_id, None, None, short=True)   # F36
     extra = skill_prompts(database)   # F19
 
     head = [f'Evaluatieverzoek "{r["title"]}" van {r["student"]}, ingediend {r["submitted"]}.']
@@ -249,19 +263,21 @@ def collect(conn: sqlite3.Connection, database: str, token: str | None, request_
         if s["code"] in extra:
             lines.append(f"Waar de beoordelaar bij {s['code']} in het bijzonder op wil letten:\n{extra[s['code']]}")
         # F36: earlier assessments and feedback can be shortened (oldest first): a full and a short form.
+        # Spec 061, F9: only those of the current semester, so the AI compares with the previous one.
         earlier = [{"full": f"- niveau {e['level']} op {e['date']} door {e['author']} ({e['role']}): "
                             f"{_plain(e['text']) or '(geen tekst)'}",
                     "short": f"- niveau {e['level']} op {e['date']} door {e['author']} ({e['role']}): (tekst weggelaten)"}
-                   for e in s["earlier"]]
-        evidence_line = ("Bewijsstukken bij deze vaardigheid (nieuwste eerst; de inhoud staat verderop):\n" + "\n".join(
-            f"- {e['name']} ({e['kind']}, toegevoegd {e['created']})" for e in s["evidence"])) if s["evidence"] \
-            else "Bewijsstukken bij deze vaardigheid: geen."
+                   for e in s["earlier_in_period"]]
+        # Spec 061, F11: only the evidence the student tags, in the order of tagging, and the feedback on it
+        evidence_line = ("Bewijsstukken die de student bij deze vaardigheid noemt (de inhoud staat verderop):\n" + "\n".join(
+            f"- {e['name']} ({e['kind']}, toegevoegd {e['created']})" for e in s["tagged_evidence"])) \
+            if s["tagged_evidence"] else "Bewijsstukken die de student bij deze vaardigheid noemt: geen."
         feedback = [{"full": feedback_text[t["id"]], "short": feedback_short[t["id"]]}
-                    for t in s["threads"] if t["id"] in feedback_text]   # newest first
+                    for t in s["tagged_threads"] if t["id"] in feedback_text]   # newest first
         part = {"core": lines, "earlier": earlier, "evidence": evidence_line, "feedback": feedback}
         parts.append(part)
         sections.append(_section(part, set()))
-        for e in s["evidence"]:
+        for e in s["tagged_evidence"]:
             all_evidence.setdefault(e["id"], dict(e, skills=[]))["skills"].append(s["code"])
 
     # F7: the contents of the evidence, newest first per skill (F8 trims them later).
@@ -273,11 +289,13 @@ def collect(conn: sqlite3.Connection, database: str, token: str | None, request_
         if not details:
             names_only.append(e["name"])
             continue
-        if details.get("text"):
-            contents.append({"name": e["name"], "skills": e["skills"], "text": _plain(details["text"])})
-            continue
-        texts = []
-        for f in details.get("files") or []:
+        # Spec 061, F12: the text of the evidence and every file under it, each with its own heading.
+        texts = [f"[tekst van het bewijsstuk]\n{_plain(details['text'])}"] if details.get("text") else []
+        file_list = details.get("files") or []
+        if file_list:
+            texts.insert(0, f"Dit bewijsstuk heeft {len(file_list)} bestand{'en' if len(file_list) != 1 else ''}: "
+                            + ", ".join(f["name"] for f in file_list) + ".")
+        for f in file_list:
             kind = f["display"]
             try:
                 if kind == "image" and vision and len(images) < MAX_IMAGES:
@@ -314,10 +332,10 @@ def _section(part: dict, shortened: set) -> str:
     with who, role and date (F36)."""
     lines = list(part["core"])
     if part["earlier"]:
-        lines.append("Eerdere beoordelingen:\n" + "\n".join(
+        lines.append("Eerdere beoordelingen dit semester (nieuwste eerst):\n" + "\n".join(
             e["short"] if ("earlier", i) in shortened else e["full"] for i, e in enumerate(part["earlier"])))
     else:
-        lines.append("Eerdere beoordelingen: geen.")
+        lines.append("Eerdere beoordelingen dit semester: geen.")
     lines.append(part["evidence"])
     if part["feedback"]:
         lines.append("Feedbackvragen, opmerkingen en reacties op deze bewijsstukken:\n" + "\n".join(
@@ -325,7 +343,7 @@ def _section(part: dict, shortened: set) -> str:
     return "\n\n".join(lines)
 
 
-def _feedback_texts(conn, student_id: int, start: date, end: date, short: bool = False) -> dict[int, str]:
+def _feedback_texts(conn, student_id: int, start: date | None, end: date | None, short: bool = False) -> dict[int, str]:
     """F2: the feedback requests and (spec 043, F5) the remarks on the evidence, with their replies,
     per top-level comment id; names are replaced later (F3). With `short` (F36) without the texts."""
     plain_text = (lambda _text: "(tekst weggelaten)") if short else globals()["plain_text"]
@@ -349,65 +367,16 @@ def _feedback_texts(conn, student_id: int, start: date, end: date, short: bool =
     return result
 
 
-JUDGMENT_INTRO = (
-    "# Voorlopig oordeel van de beoordelaar\n"
-    "De beoordelaar heeft eerst zelf een oordeel gevormd. Kom eerst zelf, alleen op basis van het materiaal en de "
-    "LEF-teksten, tot je advies; ga niet zomaar mee met dit oordeel. Zeg daarna per vaardigheid bij 'verschil' of je "
-    "advies overeenkomt met dit oordeel, en zo niet, waarin het afwijkt en waarom.")
-
-
-def judgment_text(codes: list[str], judgment: dict) -> str:
-    """F25: the assessor's own judgment as text for the model (names not yet replaced)."""
-    lines = [JUDGMENT_INTRO]
-    for code in codes:
-        own = judgment.get(code) or {}
-        lines.append(f"- {code} ({NAMES[code]}): niveau {own.get('level', '?')}. Toelichting: {own.get('text') or '(geen)'}")
-    return "\n".join(lines)
-
-
-def judgment_complete(codes: list[str], judgment: dict) -> bool:
-    """F24: a level and an explanation for every requested skill."""
-    return all(isinstance((judgment.get(c) or {}).get("level"), int) and (judgment.get(c) or {}).get("text", "").strip()
-               for c in codes)
-
-
-def judgment_from_form(codes: list[str], form) -> dict:
-    """F24: the fields "oordeel_niveau_<code>" (0-4) and "oordeel_<code>" (text) of the advice form."""
-    result = {}
-    for code in codes:
-        raw = (form.get(f"oordeel_niveau_{code}") or "").strip()
-        level = int(raw) if raw.isdigit() and 0 <= int(raw) <= 4 else None
-        result[code] = {"level": level, "text": (form.get(f"oordeel_{code}") or "").strip()[:4000]}
-    return result
-
-
-def saved_judgment(conn: sqlite3.Connection, request_id: int) -> dict:
-    """F26: the kept judgment of this request ({} if none)."""
-    row = conn.execute("SELECT judgment FROM ai_judgment WHERE review_request_id = ?", (request_id,)).fetchone()
-    return json.loads(row["judgment"]) if row else {}
-
-
-def save_judgment(database: str, request_id: int, judgment: dict) -> None:
-    conn = db.connect(database)
-    try:
-        with conn:
-            conn.execute("INSERT OR REPLACE INTO ai_judgment (review_request_id, judgment, saved_at) VALUES (?, ?, ?)",
-                         (request_id, json.dumps(judgment), datetime.now(timezone.utc).isoformat()))
-    finally:
-        conn.close()
-
-
 CHARS_PER_TOKEN = 3          # F36: careful; plain Dutch text is about 4, text from files less
 IMAGE_TOKENS = 850           # F36: measured: 800x600 about 220, 1600x1200 about 830
 ANSWER_TOKENS = 1000         # F36: room for the answer: this plus ANSWER_TOKENS_PER_SKILL per skill
 ANSWER_TOKENS_PER_SKILL = 700
 
 
-def prompt(material: dict, names: dict[str, str], judgment: dict | None = None,
+def prompt(material: dict, names: dict[str, str],
            budget: int | None = None, max_tokens: int | None = None,
            system_chars: int = 0) -> tuple[str, list[dict], dict]:
-    """F3, F8, F25: the question for the model with the names replaced, with the assessor's own
-    judgment. Returns (text, images as {'data', 'mime'}, counts).
+    """F3, F8: the question for the model with the names replaced. Returns (text, images as {'data', 'mime'}, counts).
 
     With `max_tokens` (F36, a local model) everything is measured in tokens: the instruction
     (`system_chars`), the fixed part, the contents of the evidence, the images and room for the
@@ -417,9 +386,8 @@ def prompt(material: dict, names: dict[str, str], judgment: dict | None = None,
     parts = material.get("parts") or []
     images = list(material["images"])
     tail = []
-    if judgment:
-        tail.append(anonymize(judgment_text(material["codes"], judgment), names))
-    tail.append("Geef nu per vaardigheid (" + ", ".join(material["codes"]) + ") het advies.")
+    tail.append("Geef nu per vaardigheid (" + ", ".join(material["codes"]) + ") het overzicht.")   # spec 061
+    tail.append(ANSWER_FORMAT)
 
     def fixed_text(shortened: set) -> str:
         sections = [_section(p, {(kind, rank) for (j, kind, rank) in shortened if j == i})
@@ -489,25 +457,25 @@ def estimated_tokens(text: str, images: list, system_chars: int = 0) -> int:
     return (len(text) + system_chars) // CHARS_PER_TOKEN + len(images) * IMAGE_TOKENS
 
 
+def _only_name(text: str, code: str) -> bool:
+    """Spec 061, F2: a "text" that is only the code and/or name of the skill (e.g. "Reflecteren", "## RE")."""
+    words = re.sub(r"[\W_]+", " ", text).lower().split()
+    return set(words) <= {code.lower(), *NAMES[code].lower().split()}
+
+
 def check(answer: dict, codes: list[str]) -> list[dict]:
-    """F5: only well-formed advice for the requested skills, in the order OC ... RE."""
+    """Spec 061, F2: a non-empty text for the requested skills, in the order OC ... RE."""
     if not isinstance(answer, dict) or not isinstance(answer.get("vaardigheden"), list):
-        raise ollama.OllamaError("Het model gaf geen bruikbaar advies. Probeer het opnieuw.")
+        raise ollama.OllamaError("Het model gaf geen bruikbaar overzicht. Probeer het opnieuw.")
     found = {}
     for item in answer["vaardigheden"]:
         if not isinstance(item, dict) or item.get("code") not in codes or item["code"] in found:
             continue
-        level = item.get("niveau")
-        if isinstance(level, str) and level.isdigit():
-            level = int(level)
-        if not isinstance(level, int) or isinstance(level, bool) or not 0 <= level <= 4:
-            continue
-        found[item["code"]] = {"code": item["code"], "name": NAMES[item["code"]], "level": level,
-                               "reasoning": str(item.get("onderbouwing") or "").strip(),
-                               "missing": str(item.get("ontbreekt") or "").strip(),
-                               "difference": str(item.get("verschil") or "").strip()}
+        text = str(item.get("tekst") or "").strip()
+        if text and not _only_name(text, item["code"]):
+            found[item["code"]] = {"code": item["code"], "name": NAMES[item["code"]], "text": text}
     if not found:
-        raise ollama.OllamaError("Het model gaf geen bruikbaar advies. Probeer het opnieuw.")
+        raise ollama.OllamaError("Het model gaf geen bruikbaar overzicht. Probeer het opnieuw.")
     return [found[c] for c in SKILLS if c in found]
 
 
@@ -527,10 +495,15 @@ def saved(conn: sqlite3.Connection, request_id: int) -> dict | None:
         return None
     moment = datetime.fromisoformat(row["created_at"]).astimezone()
     names = json.loads(row["names"] or "{}")   # F23: the real names go back into what is shown
-    judgment = json.loads(row["judgment"] or "{}")   # F25: the own judgment that was sent with it
-    skills = [dict(s, reasoning=restore(s["reasoning"], names), missing=restore(s["missing"], names),
-                   difference=restore(s.get("difference", ""), names), own=judgment.get(s["code"]))
-              for s in json.loads(row["advice"])]
+    judgment = json.loads(row["judgment"] or "{}")   # spec 040, F25: only in an advice of the old form
+    skills = []
+    for s in json.loads(row["advice"]):
+        if "text" in s:   # spec 061, F2
+            skills.append(dict(s, text=restore(s["text"], names)))
+        else:             # spec 061, F6: an advice of the old form stays as it was
+            skills.append(dict(s, legacy=True, reasoning=restore(s["reasoning"], names),
+                               missing=restore(s["missing"], names),
+                               difference=restore(s.get("difference", ""), names), own=judgment.get(s["code"])))
     counts = json.loads(row["counts"])
     counts["names_only"] = [restore(n, names) for n in counts.get("names_only", [])]
     conversation = [{"question": turn["question"], "answer": restore(turn["answer"], names),
@@ -543,8 +516,7 @@ def saved(conn: sqlite3.Connection, request_id: int) -> dict | None:
 
 
 def save(database: str, request_id: int, model: str, skills: list[dict], counts: dict, service: str = "lokaal",
-         seconds: int | None = None, prompt_text: str | None = None, names: dict[str, str] | None = None,
-         judgment: dict | None = None) -> None:
+         seconds: int | None = None, prompt_text: str | None = None, names: dict[str, str] | None = None) -> None:
     """F9: a new advice replaces the old one and its conversation (F21). `names` (F23) is the name
     replacement used, kept to show the real names again; the stored advice itself stays anonymized
     (it is sent back to the AI for follow-up questions)."""
@@ -554,7 +526,7 @@ def save(database: str, request_id: int, model: str, skills: list[dict], counts:
             conn.execute("INSERT OR REPLACE INTO ai_advice (review_request_id, model, created_at, advice, counts, service, "
                          "seconds, prompt, conversation, names, judgment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)",
                          (request_id, model, datetime.now(timezone.utc).isoformat(), json.dumps(skills), json.dumps(counts),
-                          service, seconds, prompt_text, json.dumps(names or {}), json.dumps(judgment or {})))
+                          service, seconds, prompt_text, json.dumps(names or {}), "{}"))
     finally:
         conn.close()
 
@@ -575,7 +547,7 @@ def add_turn(database: str, request_id: int, question: str, question_anon: str, 
         conn.close()
 
 
-FOLLOW_UP = ("Hieronder volgen vervolgvragen van de coach over jouw advies. Antwoord in het Nederlands, kort en "
+FOLLOW_UP = ("Hieronder volgen vervolgvragen van de coach over jouw overzicht. Antwoord in het Nederlands, kort en "
              "concreet, op basis van hetzelfde materiaal. Verzin niets; zeg het als het materiaal geen antwoord geeft. "
              "Antwoord in gewone tekst, zonder JSON.")
 
@@ -583,7 +555,11 @@ FOLLOW_UP = ("Hieronder volgen vervolgvragen van de coach over jouw advies. Antw
 def _history(row, question: str) -> list[dict]:
     """F21: the advice and the conversation so far as messages, then the new question."""
     advice = json.loads(row["advice"])
-    messages = [{"role": "assistant", "content": json.dumps({"vaardigheden": [
+    if advice and "text" in advice[0]:   # spec 061, F5
+        first = "\n\n".join(f"## {a['code']} ({a['name']})\n{a['text']}" for a in advice)
+    else:
+        first = None
+    messages = [{"role": "assistant", "content": first or json.dumps({"vaardigheden": [
         dict({"code": a["code"], "niveau": a["level"], "onderbouwing": a["reasoning"], "ontbreekt": a["missing"]},
              **({"verschil": a["difference"]} if a.get("difference") else {})) for a in advice]},
         ensure_ascii=False)}]
@@ -612,7 +588,7 @@ def too_large_message(options: dict) -> str:
     """F38: the message when it still does not fit, with the chosen setting."""
     chosen = next((CONTEXT_LABELS[k] for k, (num_ctx, _) in ollama.CONTEXTS.items() if num_ctx == options.get("num_ctx")),
                   "deze")
-    advice = ("Kies Veel bij Instellingen › AI-advies › De laptop ontlasten, of probeer een ander model."
+    advice = ("Kies Veel bij Instellingen › AI-overzicht › De laptop ontlasten, of probeer een ander model."
               if chosen != "Veel" else "Probeer een ander model.")
     return f"Het materiaal van dit verzoek past niet bij de instelling {chosen}. {advice}"
 
@@ -623,7 +599,8 @@ CHARS_PER_SKILL = 1800      # F34: about the length of the advice per skill (see
 ANSWER_CHARS = 800          # F34: about the length of an answer to a follow-up question
 PREVIEW_LINES = 6
 PREVIEW_CHARS = 420          # F35: about five lines in the box
-_KEY = {"onderbouwing": "", "ontbreekt": "Nog te laten zien: ", "verschil": "Vergeleken met jouw oordeel: "}
+_KEY = {"tekst": "", "onderbouwing": "",   # tekst: spec 061
+        "ontbreekt": "Nog te laten zien: ", "verschil": "Vergeleken met jouw oordeel: "}
 
 
 def readable(raw: str, names: dict[str, str] | None = None, lines: int = PREVIEW_LINES) -> str:
@@ -634,7 +611,7 @@ def readable(raw: str, names: dict[str, str] | None = None, lines: int = PREVIEW
         text = re.sub(r'^\s*\{\s*"vaardigheden"\s*:\s*\[\s*', "", text)
         text = re.sub(r'\{\s*"code"\s*:\s*"(\w*)"?\s*,?\s*', lambda m: f"\n{m.group(1)}: ", text)
         text = re.sub(r'"niveau"\s*:\s*(\d)\s*,?\s*', r"niveau \1. ", text)
-        text = re.sub(r'"?\s*,?\s*"(onderbouwing|ontbreekt|verschil)"\s*:\s*"?',
+        text = re.sub(r'"?\s*,?\s*"(tekst|onderbouwing|ontbreekt|verschil)"\s*:\s*"?',
                       lambda m: "\n" + _KEY[m.group(1)], text)
         text = re.sub(r'"?\s*\}\s*,?\s*', "\n", text)
         text = re.sub(r"\]\s*\}?\s*$", "", text)
@@ -666,7 +643,7 @@ def progress_view(job: dict, now: float) -> dict:
         chars = job.get("chars", 0)
         expected = max(1, job.get("expected_chars", ANSWER_CHARS))
         percent = 40 + 58 * min(1.0, chars / expected)
-        label = "Antwoord schrijven" if job.get("kind") == "question" else "Advies schrijven"
+        label = "Antwoord schrijven" if job.get("kind") == "question" else "Overzicht schrijven"
         silent = round(now - job.get("last_at", now))
         detail = (f"ongeveer {chars:,} tekens geschreven".replace(",", ".")
                   + (f", laatste woord {duration(silent)} geleden" if silent >= 2 else ", schrijft nu"))
@@ -731,7 +708,7 @@ class Jobs:
             if row["service"] == "claude":
                 what = f"vervolgvraag aan Claude ({claude_ai.MODEL})"
                 if not claude_ai.ready(self.database):
-                    raise ollama.OllamaError("Claude is niet meer ingesteld. Open AI-advies instellen.")
+                    raise ollama.OllamaError("Claude is niet meer ingesteld. Open AI-overzicht instellen.")
                 answer = claude_ai.chat(claude_ai.key(self.database), system_prompt(self.database), row["prompt"], None,
                                         history=history, cancel=cancel, progress=written)
             else:
@@ -761,9 +738,8 @@ class Jobs:
         self._log_end("Vervolgvraag", request_id, what, failure, cancel, started, phase)
         self._set(request_id, **end)
 
-    def start(self, request_id: int, service: str = "lokaal", model: str | None = None,
-              judgment: dict | None = None) -> bool:
-        """F14: `model` is the chosen local model (None: the default); F25: `judgment` goes with it."""
+    def start(self, request_id: int, service: str = "lokaal", model: str | None = None) -> bool:
+        """F14: `model` is the chosen local model (None: the default)."""
         if service not in SERVICES:
             return False
         if service == "lokaal":
@@ -776,7 +752,7 @@ class Jobs:
             self.jobs[request_id] = {"state": "running", "kind": "advice", "step": "Materiaal verzamelen…", "error": "",
                                      "service": service, "choice": choice_key(service, model), "service_label": label,
                                      "cancel": threading.Event(), "phase": "collect", "started_at": time.time()}
-        threading.Thread(target=self._run, args=(request_id, service, model, judgment), daemon=True).start()
+        threading.Thread(target=self._run, args=(request_id, service, model), daemon=True).start()
         return True
 
     def stop(self, request_id: int) -> None:
@@ -813,7 +789,7 @@ class Jobs:
             ai_log.add(self.database, topic, False, f"Verzoek {request_id}: {what}; mislukt bij {phase}{took}: {error.message}",
                        error.detail)
 
-    def _run(self, request_id: int, service: str, model: str | None = None, judgment: dict | None = None) -> None:
+    def _run(self, request_id: int, service: str, model: str | None = None) -> None:
         cancel = self.jobs[request_id]["cancel"]
         url, default = settings(self.database)
         model = model or default
@@ -824,10 +800,10 @@ class Jobs:
             if service == "claude":
                 api_key, model, vision = claude_ai.key(self.database), claude_ai.MODEL, True
                 if not claude_ai.ready(self.database):
-                    raise ollama.OllamaError("Claude is nog niet ingesteld. Open AI-advies instellen.")
+                    raise ollama.OllamaError("Claude is nog niet ingesteld. Open AI-overzicht instellen.")
             else:
                 if not ollama.has_model(url, model):
-                    raise ollama.OllamaError(f"Het model {model} staat niet in Ollama. Open de wizard AI-advies instellen.")
+                    raise ollama.OllamaError(f"Het model {model} staat niet in Ollama. Open de wizard AI-overzicht instellen.")
                 vision = "vision" in ollama.capabilities(url, model)
 
             def step(text, done=None, total=None):
@@ -842,15 +818,15 @@ class Jobs:
             system = system_prompt(self.database)
             local = service != "claude"
             max_tokens = options["num_ctx"] if local else None   # F36: measured in tokens for a local model
-            text, images, counts = prompt(material, names, judgment, max_tokens=max_tokens, system_chars=len(system))
+            text, images, counts = prompt(material, names, max_tokens=max_tokens, system_chars=len(system))
             # Spec 042: numbers only (F6)
             what += (f" ({len(material['codes'])} vaardighe{'id' if len(material['codes']) == 1 else 'den'}, "
                      f"{len(material['contents'])} bewijsstukken, {len(images)} afbeeldingen, {len(text)} tekens"
                      + (f", {counts['cut']} alleen met naam" if counts.get("cut") else "")
                      + ("" if service == "claude" else f"; {options['num_thread']} kernen, {options['num_ctx']} tokens"
                         + (", daarna uit het geheugen" if options["keep_alive"] == 0 else "")) + ")")
-            step("Advies schrijven…")
-            phase = "het schrijven van het advies"
+            step("Overzicht schrijven…")
+            phase = "het schrijven van het overzicht"
             started = time.monotonic()
             self._set(request_id, phase="read", phase_at=time.time(), names=names, timeout=options["timeout"],
                       expected_chars=CHARS_PER_SKILL * len(material["codes"]))   # F34
@@ -859,11 +835,11 @@ class Jobs:
                 self._wrote(request_id, text)
 
             if service == "claude":
-                answer = claude_ai.chat(api_key, system, text, schema(material["codes"], bool(judgment)), images=images,
+                answer = claude_ai.chat(api_key, system, text, schema(material["codes"]), images=images,
                                         cancel=cancel, progress=written)
             else:
                 def ask_local(text, images):
-                    return ollama.chat(url, model, system, text, schema(material["codes"], bool(judgment)),
+                    return ollama.chat(url, model, system, text, schema(material["codes"]),
                                        images=[i["data"] for i in images], num_ctx=options["num_ctx"],
                                        num_thread=options["num_thread"], keep_alive=options["keep_alive"],
                                        timeout=options["timeout"], cancel=cancel, progress=written)
@@ -878,7 +854,7 @@ class Jobs:
                     max_tokens = int(max_tokens * room / asked * 0.9)
                     ai_log.add(self.database, "Advies", False, f"Verzoek {request_id}: te veel materiaal voor het model "
                                f"({asked} van {room} tokens); opnieuw met minder", error.detail or error.message)
-                    text, images, counts = prompt(material, names, judgment, max_tokens=max_tokens, system_chars=len(system))
+                    text, images, counts = prompt(material, names, max_tokens=max_tokens, system_chars=len(system))
                     self._set(request_id, phase="read", phase_at=time.time(), note="Te veel materiaal; opnieuw met minder…")
                     try:
                         answer = ask_local(text, images)
@@ -888,7 +864,7 @@ class Jobs:
                         raise ollama.OllamaError(too_large_message(options), again.message) from None   # F38
             phase = "het controleren van het antwoord"
             save(self.database, request_id, model, check(answer, material["codes"]), counts, service,
-                 round(time.monotonic() - started), text, names, judgment)
+                 round(time.monotonic() - started), text, names)
             end = {"state": "done", "step": "Klaar"}
         except ollama.OllamaError as error:
             failure = error
@@ -897,7 +873,7 @@ class Jobs:
             import logging
             logging.getLogger(__name__).exception("AI advice failed")
             failure = ollama.OllamaError("onverwachte fout in het dashboard", type(error).__name__)
-            end = {"state": "error", "error": "Er ging iets mis bij het maken van het advies."}
+            end = {"state": "error", "error": "Er ging iets mis bij het maken van het overzicht."}
         finally:
             conn.close()
         # Spec 042: the log line first, then the end state, so nothing is written after "done"/"stopped".
@@ -909,17 +885,17 @@ class Jobs:
 
 TRIAL = ("Vaardigheid PL (Plannen). De student vraagt niveau 1.\nZelfevaluatie: Ik heb voor mijn eigen taken in sprint 2 "
          "een planning gemaakt en die bijgehouden.\nLEF niveau 1 – Plannen van eigen werk: je maakt een planning voor je "
-         "eigen werk en houdt die bij.\nBewijsstukken: Planning sprint 2 (bestand).\nGeef het advies.")
+         "eigen werk en houdt die bij.\nBewijsstukken: Planning sprint 2 (bestand).\nGeef het overzicht.\n" + ANSWER_FORMAT)
 
 
 def trial(url: str, model: str, system: str = SYSTEM, options: dict | None = None) -> dict:
-    """A small invented evaluation; returns {'seconds', 'level'} or raises OllamaError. `options`
+    """A small invented evaluation; returns {'seconds'} or raises OllamaError (spec 061, F7). `options`
     (model_options, F29, F31): the cores and unloading; the context stays small."""
     import time
     options = options or {}
     started = time.monotonic()
-    answer = ollama.chat(url, model, system, TRIAL, schema(["PL"], difference=False), num_ctx=4096,
+    answer = ollama.chat(url, model, system, TRIAL, schema(["PL"]), num_ctx=4096,
                          timeout=options.get("timeout", 600), num_thread=options.get("num_thread"),
                          keep_alive=options.get("keep_alive"))
-    advice = check(answer, ["PL"])
-    return {"seconds": round(time.monotonic() - started), "level": advice[0]["level"]}
+    check(answer, ["PL"])
+    return {"seconds": round(time.monotonic() - started)}

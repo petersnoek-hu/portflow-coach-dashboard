@@ -136,6 +136,7 @@ De code is Engelstalig, de interface Nederlands. Gebruik deze vertalingen, zodat
 | Beoordelaar | `assessor` |
 | Feedbackvraag, opmerking, reactie | `feedback_request`, `remark` (in Portflow `comment`), `reply` |
 | Peilmoment, kleurschema | `moment`, `level_scheme` |
+| Notitie (pagina Notities, over een student of project) | `note`, tabel `notes` ([spec 058](../features/058-notities/spec.md)); niet hetzelfde als het veld Notities van een student (`students.notes`) |
 | Coach of gildemeester in de beheerde lijst (een persoon met rollen) | `staff` (`staff_member`) |
 | Gegevens ophalen, verversen | `fetch`, `refresh` |
 | Openstaande evaluatie (`?`) | `pending_evaluation` |

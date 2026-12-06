@@ -1,0 +1,88 @@
+{# Spec 060: comparable work on the evaluation page, per skill (design/schets.md §1). #}
+
+{% macro item_row(i, show_student=true) %}
+<li class="similar-item">
+  <a href="{{ url_for('pages.evaluation_page', request_id=i.request_id) }}">
+    <span class="similar-meta">{% if show_student %}<strong>{{ i.student }}</strong> · {% endif %}{{ i.date }}</span>
+    {% if i.level is not none and i.level != "" %}<span class="similar-level">niveau {{ i.level }}</span>{% endif %}
+    {% if i.similarity is not none %}<span class="similar-score" title="Gelijkenis">{{ i.similarity }}%</span>{% endif %}
+    <span class="similar-arrow" aria-hidden="true">→</span>
+  </a>
+  {% if i.text %}<p class="similar-text">“{{ i.text|truncate(180) }}”</p>{% else %}<p class="similar-text muted">(geen toelichting)</p>{% endif %}
+</li>
+{% endmacro %}
+
+{# F3, F4, F7 (list), F10 #}
+{% macro similar_block(code, similar, busy) %}
+{% set s = similar.skills.get(code) if similar.available else none %}
+<div class="similar" id="vergelijkbaar-{{ code }}">
+{% if not similar.available %}
+  <p class="muted similar-unavailable">Vergelijkbaar werk dat jij eerder beoordeelde is nog niet beschikbaar.
+    <a href="{{ url_for('ai.setup') }}#embeddings">Haal eerst je eerdere beoordelingen op in AI-overzicht instellen › Embeddingmodel</a>.</p>
+{% else %}
+  {% set found = s.similar %}
+  <h3>Vergelijkbaar werk dat jij eerder beoordeelde{% if found %} <span class="muted">· {{ found["items"]|length }}</span>{% endif %}</h3>
+  {% if found is none %}
+  <p class="muted">{% if busy %}Dit verzoek wordt voorbereid; ververs de pagina over een minuut.{% else %}Dit verzoek is nog niet voorbereid. Het komt er bij de volgende keer Verversen bij.{% endif %}</p>
+  {% elif not found["items"] %}
+  <p class="muted">Nog geen eerdere beoordelingen van {{ code }} door jou.</p>
+  {% else %}
+  {% set total = found["items"]|length %}
+  <p class="similar-levels">Van de {{ total }} meest vergelijkbare: {% for level, n in found.levels %}{{ n }}× niveau {{ level }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  <ul class="similar-list">{% for i in found["items"] %}{{ item_row(i) }}{% endfor %}</ul>
+  <p class="muted similar-note">Gelijkenis gaat over het onderwerp, niet over de kwaliteit. Het niveau is jouw oordeel van toen; de LEF-tekst blijft de maatstaf.</p>
+  {% endif %}
+
+  <h3>Eerder bij deze student (door jou){% if s.history %} <span class="muted">· {{ s.history|length }}</span>{% endif %}</h3>
+  {% if s.history %}
+  <ul class="similar-list">{% for i in s.history %}{{ item_row(i, false) }}{% endfor %}</ul>
+  {% else %}<p class="muted">Je hebt {{ code }} bij deze student nog niet eerder beoordeeld.</p>{% endif %}
+{% endif %}
+</div>
+{% endmacro %}
+
+{# F7: an earlier piece of evidence this one is very much like #}
+{% macro lookalike(code, similar, evidence_id) %}
+{% set l = similar.skills[code].lookalikes.get(evidence_id) if similar.available and code in similar.skills else none %}
+{% if l %}<a class="mark-label mark-lookalike" href="{{ url_for('pages.evaluation_page', request_id=l.request_id) }}"
+   title="Lijkt sterk op een bewijsstuk bij een eerdere beoordeling van jou">lijkt op “{{ l.name }}” ({{ l.date }})</a>{% endif %}
+{% endmacro %}
+
+{# Spec 062, F8: the explanations of a theme, most alike first; the top shown, the rest folded #}
+{% macro theme_items(theme, top) %}
+{% set items = theme["items"] %}
+<ul class="similar-list">{% for i in items[:top] %}{{ item_row(i) }}{% endfor %}</ul>
+{% if items|length > top %}
+<details class="theme-more">
+  <summary>Toon alle ({{ items|length }})</summary>
+  <ul class="similar-list">{% for i in items[top:] %}{{ item_row(i) }}{% endfor %}</ul>
+</details>
+{% endif %}
+{% endmacro %}
+
+{# F8; spec 062, F1, F7 #}
+{% macro themes_block(code, similar) %}
+{% if similar.available %}
+{% set t = similar.skills[code].themes %}
+<details class="similar-themes">
+  <summary>Thema's in jouw toelichtingen bij {{ code }}{% if t.themes %} <span class="muted">· {{ t.themes|length }}</span>{% endif %}</summary>
+  {% if not t.own and not t.enough %}
+  <p class="muted">Nog te weinig beoordelingen voor thema's ({{ t.count }} van de minstens 10).</p>
+  {% elif not t.themes %}
+  <p class="muted">{% if t.own %}Je hebt bij {{ code }} geen thema's.{% else %}De thema's worden gemaakt bij de volgende keer bijwerken.{% endif %}</p>
+  {% else %}
+  <ul class="similar-theme-list">
+    {% for theme in t.themes %}
+    <li><details>
+      <summary>{{ theme.name }} <span class="muted">· {{ theme["items"]|length }} beoordeling{{ "en" if theme["items"]|length != 1 }}{% if theme.pending %} · nog niet opnieuw ingedeeld{% endif %}</span></summary>
+      {% if theme.description %}<p class="muted theme-description">{{ theme.description }}</p>{% endif %}
+      {{ theme_items(theme, t.top) }}
+    </details></li>
+    {% endfor %}
+  </ul>
+  <p class="muted similar-note">{% if t.own %}Jouw thema's; het dashboard deelt je toelichtingen in op gelijkenis.{% else %}Een automatisch voorstel; namen gemaakt door het lokale taalmodel.{% endif %}</p>
+  {% endif %}
+  <p><a href="{{ url_for('ai.themes_page', _anchor='thema-' ~ code) }}">Thema's beheren</a></p>
+</details>
+{% endif %}
+{% endmacro %}

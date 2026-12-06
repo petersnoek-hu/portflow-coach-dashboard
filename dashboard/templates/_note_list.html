@@ -1,0 +1,46 @@
+{# Spec 058, F4-F8: the notes about the project or student chosen at Over; also sent alone when Over changes. #}
+{% if confirm %}
+<div class="confirm" role="alertdialog" aria-labelledby="remove-title">
+  <p id="remove-title"><strong>Notitie van {{ confirm.created }} verwijderen?</strong> Dit kan niet ongedaan worden gemaakt.</p>
+  <div class="actions">
+    <a class="button button-secondary" href="{{ url_for('pages.notes', over=chosen) }}">Annuleren</a>
+    <form method="post" action="{{ url_for('pages.note_delete', note_id=confirm.id) }}">
+      <button class="button button-danger" type="submit">Verwijderen</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% if not chosen %}
+<p class="muted note-empty">Kies een project of student om de notities te lezen.</p>
+{% elif not notes %}
+<p class="muted note-empty">Nog geen notities over {{ chosen_label }}.</p>
+{% else %}
+<section class="note-list" aria-label="Notities over {{ chosen_label }}">
+  {% for n in notes %}
+  <article class="card note" id="notitie-{{ n.id }}">
+    <div class="note-head">
+      <span class="muted">{{ n.created }}{% if n.updated %} · aangepast op {{ n.updated }}{% endif %}</span>
+      {% if n.id != edit_id %}
+      <span class="actions">
+        <a class="button button-secondary button-compact" href="{{ url_for('pages.notes', over=chosen, bewerk=n.id) }}#notitie-{{ n.id }}">Bewerken</a>
+        <a class="button button-secondary button-compact" href="{{ url_for('pages.notes', over=chosen, verwijder=n.id) }}">Verwijderen</a>
+      </span>
+      {% endif %}
+    </div>
+    {% if n.id == edit_id %}
+    <form method="post" action="{{ url_for('pages.note_edit', note_id=n.id) }}" class="note-edit">
+      {% if edit_error %}<p class="panel-message" role="alert">{{ edit_error }}</p>{% endif %}
+      <textarea name="tekst" rows="5" aria-label="Tekst van de notitie">{{ n.text if edit_text is none else edit_text }}</textarea>
+      <div class="actions">
+        <a class="button button-secondary" href="{{ url_for('pages.notes', over=chosen) }}#notitie-{{ n.id }}">Annuleren</a>
+        <button class="button button-primary" type="submit">Opslaan</button>
+      </div>
+    </form>
+    {% else %}
+    <div class="note-text">{{ n.text|markdown }}</div>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% endif %}

@@ -45,10 +45,10 @@ class FakeFiles:
         return docx("Planning sprint 3 voor Lotte Bakker")
 
 
-ANSWER = {"vaardigheden": [
-    {"code": "BD", "niveau": 1, "onderbouwing": "Retro laat het zien.", "ontbreekt": "Meer bewijs."},
-    {"code": "PL", "niveau": 2, "onderbouwing": "Sprintplanning laat afstemming zien.", "ontbreekt": "Niveau 3: betrokkenen."},
-    {"code": "KO", "niveau": 3, "onderbouwing": "niet gevraagd", "ontbreekt": ""}]}
+ANSWER = {"vaardigheden": [   # spec 061, F2: per skill a free text in Markdown
+    {"code": "BD", "tekst": "## Wat de student deed\nRetro laat het zien."},
+    {"code": "PL", "tekst": "## Wat de student deed\nSprintplanning laat afstemming zien.\n\n## Feedback\n- positief"},
+    {"code": "KO", "tekst": "niet gevraagd"}]}
 
 
 class AdviceCase(PageCase):
@@ -120,6 +120,61 @@ class TestMaterial(AdviceCase):
         self.assertEqual(len(m["images"]), 1)
         self.assertIn("Sprintplanning – demo.mp4", m["names_only"])
 
+    def test_only_earlier_assessments_of_this_semester(self):   # spec 061, F9
+        from tests.test_evaluation_page import day
+        with self.conn:   # last semester: PL level 1 with another text
+            self.conn.execute("INSERT INTO evaluations (student_id, skill, kind, level, date, assessor, review_request_id, "
+                              "review_request_title, review_request_status, text) VALUES (1, 'PL', 'assessed', '1', ?, "
+                              "'Noor Smit', 50, 'PL vorig semester', 'scored', '<p>Vorig semester gezien</p>')", (day(120),))
+        m = self.material()
+        text = "\n".join(m["sections"])
+        self.assertIn("Eerdere beoordelingen dit semester (nieuwste eerst):", text)
+        self.assertIn("Goed begin", text)                    # 30 days ago: in this semester
+        self.assertNotIn("Vorig semester gezien", text)      # 120 days ago: before the semester
+        self.assertIn("Eerdere beoordelingen dit semester: geen.", text)   # BD
+        self.assertEqual(m["counts"]["earlier"], 1)
+
+    def test_only_tagged_evidence_and_its_feedback(self):   # spec 061, F11
+        from tests.test_evaluation_page import iso
+        with self.conn:   # 505: PL, in the semester, but not tagged; old feedback on the tagged 501
+            self.conn.execute("INSERT INTO evidence_items (student_id, evidence_id, name, kind, created_at, updated_at, "
+                              "collections, skills) VALUES (1, 505, 'Niet genoemd', 'free_text', ?, ?, 'Semester 3', 'PL')",
+                              (iso(2), iso(2)))
+            self.conn.execute("INSERT INTO evidence_comments (comment_id, student_id, evidence_id, kind, text, created_at, "
+                              "author_id, author_name, author_role) VALUES (3, 1, 501, 'comment', 'Oude opmerking', ?, 13, "
+                              "'Noor Smit', 'coach'), (4, 1, 505, 'comment', 'Bij een niet genoemd stuk', ?, 13, 'Noor Smit', "
+                              "'coach')", (iso(100), iso(1)))
+        m = self.material()
+        text = "\n".join(m["sections"])
+        names = {c["name"] for c in m["contents"]}
+        self.assertIn("Sprintplanning", names)                  # tagged in the PL self-evaluation
+        self.assertIn("Retro", names)                           # tagged in the note: along for every skill
+        self.assertNotIn("Niet genoemd", names)                 # not tagged
+        self.assertNotIn("Niet genoemd", text)
+        self.assertIn("Oude opmerking", text)                   # feedback on tagged evidence, also before the semester
+        self.assertNotIn("Bij een niet genoemd stuk", text)
+        self.assertIn("Oud verslag", text)                      # tagged, unknown locally: by its label
+        self.assertIn("Bewijsstukken die de student bij deze vaardigheid noemt", text)
+
+    def test_every_file_under_one_evidence(self):   # spec 061, F12
+        def detail(conn, student_id, evidence_id, token, **_):
+            if evidence_id == 501:   # a text and two files
+                return {"text": "<p>Mijn uitleg bij de planning</p>", "portfolio_id": 101, "url": "",
+                        "files": [{"id": 1, "name": "plan.docx", "mime": file_text.DOCX, "display": "pdf"},
+                                  {"id": 4, "name": "versie2.docx", "mime": file_text.DOCX, "display": "pdf"}]}, None
+            return fake_detail(conn, student_id, evidence_id, token)
+        m = ai_advice.collect(self.conn, self.db_path, "token", 70, ai_advice.date.today(), detail=detail, files=self.files)
+        text = {c["name"]: c["text"] for c in m["contents"]}["Sprintplanning"]
+        self.assertIn("Dit bewijsstuk heeft 2 bestanden: plan.docx, versie2.docx.", text)
+        self.assertIn("[tekst van het bewijsstuk]\nMijn uitleg bij de planning", text)   # the text and the files
+        self.assertIn("[bestand plan.docx]\nPlanning sprint 3", text)
+        self.assertIn("[bestand versie2.docx]\nPlanning sprint 3", text)
+
+    def test_general_description_of_the_skill(self):   # spec 061, F10
+        text = "\n".join(self.material()["sections"])
+        self.assertIn("Over de vaardigheid:\nPlannen begint met het bepalen van wat je wilt bereiken", text)
+        self.assertIn("Niveau 1 – Plannen van eigen werk", text)
+
     def test_without_vision_no_images(self):   # F7
         self.assertEqual(self.material(vision=False)["images"], [])
 
@@ -141,19 +196,28 @@ class TestMaterial(AdviceCase):
         self.assertIn("past de inhoud niet", text)
 
 
-class TestCheck(unittest.TestCase):   # F5
+class TestCheck(unittest.TestCase):   # spec 061, F2
     def test_only_requested_and_well_formed(self):
         advice = ai_advice.check(ANSWER, ["PL", "BD"])
-        self.assertEqual([(a["code"], a["level"]) for a in advice], [("PL", 2), ("BD", 1)])   # order OC ... RE, not KO
+        self.assertEqual([a["code"] for a in advice], ["PL", "BD"])   # order OC ... RE, not KO
+        self.assertIn("Sprintplanning laat afstemming zien.", advice[0]["text"])
+        self.assertNotIn("level", advice[0])
 
     def test_bad_answers(self):
-        for answer in ({}, {"vaardigheden": "x"}, {"vaardigheden": [{"code": "PL", "niveau": 7}]}):
+        for answer in ({}, {"vaardigheden": "x"}, {"vaardigheden": [{"code": "PL", "tekst": "  "}]},
+                       {"vaardigheden": [{"code": "PL", "niveau": 2}]}):
             with self.assertRaises(ollama.OllamaError):
                 ai_advice.check(answer, ["PL"])
 
+    def test_only_the_name_is_no_overview(self):   # F2: seen with gemma4, "tekst": "Reflecteren"
+        for text in ("Reflecteren", "## RE", "RE (Reflecteren)", "**Reflecteren**"):
+            with self.assertRaises(ollama.OllamaError):
+                ai_advice.check({"vaardigheden": [{"code": "RE", "tekst": text}]}, ["RE"])
+        self.assertEqual(len(ai_advice.check({"vaardigheden": [{"code": "RE", "tekst": "Reflecteren doet de student wekelijks."}]},
+                                             ["RE"])), 1)
 
-# F24: the assessor's own judgment that has to be sent with every advice (request 70 asks PL and BD).
-JUDGMENT = {"oordeel_niveau_PL": "2", "oordeel_PL": "Plant voor het team.", "oordeel_niveau_BD": "1", "oordeel_BD": "Deelt een boodschap."}
+    def test_prompt_says_what_goes_in_the_text(self):   # F2
+        self.assertIn(ai_advice.ANSWER_FORMAT, ai_advice.TRIAL)
 
 
 class OllamaServer:
@@ -263,7 +327,7 @@ class TestJobsAndPage(AdviceCase):
 
     def test_advice_is_made_saved_and_shown(self):   # F1, F4, F5, F6, F9
         with FakeOllama() as fake:
-            self.assertEqual(self.client.post("/evaluaties/70/advies", data=JUDGMENT).status_code, 302)
+            self.assertEqual(self.client.post("/evaluaties/70/advies").status_code, 302)
             status = self.wait(self.app.extensions["ai_jobs"])
             self.assertEqual(status["state"], "done")
             html = self.page().get_data(as_text=True)
@@ -271,17 +335,19 @@ class TestJobsAndPage(AdviceCase):
         self.assertEqual(fake.calls[0]["schema"]["properties"]["vaardigheden"]["items"]["properties"]["code"]["enum"], ["PL", "BD"])
         self.assertEqual(len(fake.calls[0]["images"]), 1)
         saved = ai_advice.saved(self.conn, 70)
-        self.assertEqual([(s["code"], s["level"]) for s in saved["skills"]], [("PL", 2), ("BD", 1)])
-        for text in ("Advies (AI)", "advies: niveau 2", "Sprintplanning laat afstemming zien.", "Nog te laten zien:",
-                     "jij beslist over het niveau", ollama.DEFAULT_MODEL, "Opnieuw vragen", "Wat gaat er naar het model?"):
+        self.assertEqual([s["code"] for s in saved["skills"]], ["PL", "BD"])
+        for text in ("Overzicht (AI)", "Sprintplanning laat afstemming zien.", "<h4>Feedback</h4>", "<li>positief</li>",
+                     ollama.DEFAULT_MODEL, "Opnieuw vragen", "Wat gaat er naar het model?"):
             self.assertIn(text, html)
+        for text in ("advies: niveau", "Nog te laten zien:", "Jouw oordeel"):   # spec 061, F1, F2
+            self.assertNotIn(text, html)
 
     def test_stop(self):   # F4
         with FakeOllama(delay=5):
             jobs = self.app.extensions["ai_jobs"]
             jobs.start(70)
             for _ in range(300):
-                if (jobs.status(70) or {}).get("step", "").startswith("Advies schrijven"):
+                if (jobs.status(70) or {}).get("step", "").startswith("Overzicht schrijven"):
                     break
                 time.sleep(0.01)
             self.assertIn("Stoppen", self.client.get("/evaluaties/70/advies").get_data(as_text=True))
@@ -294,14 +360,14 @@ class TestJobsAndPage(AdviceCase):
             self.app.extensions["ai_jobs"].start(70)
             status = self.wait(self.app.extensions["ai_jobs"])
         self.assertEqual(status["state"], "error")
-        self.assertIn("geen bruikbaar advies", status["error"])
+        self.assertIn("geen bruikbaar overzicht", status["error"])
 
     def test_not_ready_links_to_wizard(self):   # F10
         with FakeOllama(running=False):
             html = self.page().get_data(as_text=True)
         self.assertIn("Ollama is niet gevonden", html)
         self.assertIn('href="/instellingen/ai-advies"', html)
-        self.assertNotIn("AI-advies vragen", html)
+        self.assertNotIn("AI-overzicht vragen", html)
 
     def test_reset_removes_advice_keeps_settings(self):   # F9, spec 014
         ai_advice.save(self.db_path, 70, "m", [], {})
@@ -331,7 +397,7 @@ class TestWizard(AdviceCase):   # F11, F12
         self.assertIn(f"ollama pull {ollama.DEFAULT_MODEL}", html)
 
     def test_trial_then_done(self):
-        with FakeOllama(answer={"vaardigheden": [{"code": "PL", "niveau": 1, "onderbouwing": "x", "ontbreekt": "y"}]}):
+        with FakeOllama(answer={"vaardigheden": [{"code": "PL", "tekst": "De student plant het eigen werk."}]}):
             self.assertEqual(self.steps(self.client.get("/instellingen/ai-advies").get_data(as_text=True))[4], True)
             result = self.client.post("/instellingen/ai-advies/proefvraag").get_json()
             self.assertTrue(result["ok"])
@@ -343,7 +409,7 @@ class TestWizard(AdviceCase):   # F11, F12
         with FakeOllama(answer={}):
             result = self.client.post("/instellingen/ai-advies/proefvraag").get_json()
         self.assertFalse(result["ok"])
-        self.assertIn("geen bruikbaar advies", result["message"])
+        self.assertIn("geen bruikbaar overzicht", result["message"])
 
     def test_settings_only_local_address(self):   # F11
         self.client.post("/instellingen/ai-advies", data={"url": "http://example.org:11434"})
@@ -354,65 +420,69 @@ class TestWizard(AdviceCase):   # F11, F12
     def test_section_in_settings(self):   # F11
         with FakeOllama():
             html = self.client.get("/instellingen/ollama").get_data(as_text=True)
-        self.assertIn("AI-advies instellen", html)
+        self.assertIn("AI-overzicht instellen", html)
         self.assertIn(f"model <strong>{ollama.DEFAULT_MODEL}</strong> is geïnstalleerd", html)
 
 
-class TestOwnJudgment(TestJobsAndPage):   # F24, F25, F26
-    def test_button_waits_for_a_complete_judgment(self):   # F24 acceptance
+class TestOverview(TestJobsAndPage):   # spec 061
+    def test_no_own_judgment_first(self):   # F1
         with FakeOllama():
             html = self.page().get_data(as_text=True)
-            self.assertIn("Jouw oordeel", html)
-            self.assertIn('name="oordeel_niveau_PL"', html)
-            self.assertIn('name="oordeel_BD"', html)
-            self.assertIn("Vul eerst je eigen oordeel in.", html)
-            self.assertRegex(html, r'<button class="button" type="submit"\s+disabled>Advies vragen')
-            incomplete = dict(JUDGMENT, oordeel_BD="  ")
-            self.assertEqual(self.client.post("/evaluaties/70/advies", data=incomplete).status_code, 400)
-            card = self.client.post("/evaluaties/70/advies", data=incomplete,
-                                    headers={"X-Requested-With": "fetch"}).get_data(as_text=True)
-        self.assertIn("Vul eerst bij elke vaardigheid je eigen niveau en een toelichting in.", card)
-        self.assertIn("Plant voor het team.", card)            # what was typed stays
-        self.assertIsNone(self.app.extensions["ai_jobs"].status(70))
-        self.assertEqual(ai_advice.saved_judgment(self.conn, 70), {})
+        self.assertNotIn("Jouw oordeel", html)
+        self.assertNotIn('name="oordeel_', html)
+        self.assertRegex(html, r'<button class="button" type="submit"\s+>Overzicht vragen')
 
-    def test_judgment_goes_along_and_is_compared(self):   # F25
-        answer = {"vaardigheden": [dict(a, verschil=v) for a, v in zip(ANSWER["vaardigheden"][:2],
-                                                                        ("Komt overeen.", "Lotte Bakker zit hoger dan jij denkt."))]}
-        judgment = dict(JUDGMENT, oordeel_PL="Lotte Bakker plant voor het team.")
-        with FakeOllama(answer=answer) as fake:
-            self.client.post("/evaluaties/70/advies", data=judgment)
-            self.assertEqual(self.wait(self.app.extensions["ai_jobs"])["state"], "done")
-            html = self.page().get_data(as_text=True)
-        user = fake.calls[0]["user"]
-        self.assertIn("Voorlopig oordeel van de beoordelaar", user)
-        self.assertIn("- PL (Plannen): niveau 2. Toelichting: Student plant voor het team.", user)
-        self.assertNotIn("Lotte Bakker", user)                                         # F3
-        self.assertIn("verschil", fake.calls[0]["schema"]["properties"]["vaardigheden"]["items"]["required"])
-        self.assertIn("jij: niveau 2", html)
-        self.assertIn("advies: niveau 2", html)
-        self.assertIn("Vergeleken met jouw oordeel:", html)
-        self.assertIn("Lotte Bakker zit hoger dan jij denkt.", html)                   # F23: real name back
-
-    def test_judgment_is_kept_and_reset_clears_it(self):   # F26
-        with FakeOllama():
-            self.client.post("/evaluaties/70/advies", data=JUDGMENT)
-            self.wait(self.app.extensions["ai_jobs"])
-            html = self.page().get_data(as_text=True)
-        self.assertEqual(ai_advice.saved_judgment(self.conn, 70)["PL"], {"level": 2, "text": "Plant voor het team."})
-        self.assertIn(">Plant voor het team.</textarea>", html)
-        self.assertRegex(html, r'<option value="2"\s+selected>2</option>')
-        self.assertNotRegex(html, r'type="submit"\s+disabled>Opnieuw vragen')
-        reset.reset_all(self.app)
-        self.assertEqual(ai_advice.saved_judgment(self.conn, 70), {})
-
-    def test_follow_up_carries_the_judgment(self):   # F26
+    def test_only_a_text_per_skill_and_no_judgment_to_the_ai(self):   # F2
         with FakeOllama() as fake:
-            self.client.post("/evaluaties/70/advies", data=JUDGMENT)
+            self.client.post("/evaluaties/70/advies")
+            self.assertEqual(self.wait(self.app.extensions["ai_jobs"])["state"], "done")
+        item = fake.calls[0]["schema"]["properties"]["vaardigheden"]["items"]
+        self.assertEqual(item["required"], ["code", "tekst"])
+        self.assertNotIn("Voorlopig oordeel", fake.calls[0]["user"])
+        self.assertIn("het overzicht.", fake.calls[0]["user"])
+        self.assertIn('in het veld "tekst" het volledige overzicht', fake.calls[0]["user"])
+
+    def test_standard_instruction_without_a_level(self):   # F3
+        self.assertIn("Geef geen niveau-indicatie", ai_advice.SYSTEM)
+        self.assertIn("Noem geen LEF-niveaus", ai_advice.SYSTEM)
+        for part in ("wat de student heeft gedaan", "argumentatielijn", "feedback", "in je eerste antwoord per gevraagde vaardigheid",
+                     "niet in niveaus", "op de bewijsstukken die de student noemt", "verzin niets"):
+            self.assertIn(part, ai_advice.SYSTEM)
+        self.assertNotIn("hij of zij", ai_advice.SYSTEM)
+        self.client.post("/instellingen/ai-advies/opdracht", data={"opdracht": "Mijn eigen opdracht."})
+        self.assertEqual(ai_advice.system_prompt(self.db_path), "Mijn eigen opdracht.")   # an own one stays
+
+    def test_follow_up_gets_the_overview_as_text(self):   # F5
+        with FakeOllama() as fake:
+            self.client.post("/evaluaties/70/advies")
             self.wait(self.app.extensions["ai_jobs"])
             self.client.post("/evaluaties/70/advies/vraag", data={"vraag": "Waarom?"})
-            self.wait(self.app.extensions["ai_jobs"])
-        self.assertIn("Voorlopig oordeel van de beoordelaar", fake.calls[1]["user"])
+            self.assertEqual(self.wait(self.app.extensions["ai_jobs"])["state"], "done")
+        first = fake.calls[1]["history"][0]["content"]
+        self.assertTrue(first.startswith("## PL (Plannen)\n## Wat de student deed"))
+        self.assertIn("## BD (", first)
+
+    def test_old_advice_stays_as_it_was(self):   # F6
+        old = [{"code": "PL", "name": "Plannen", "level": 2, "reasoning": "Student plant.", "missing": "Meer.",
+                "difference": "Komt overeen."}]
+        with self.conn:
+            self.conn.execute("INSERT INTO ai_advice (review_request_id, model, created_at, advice, counts, service, seconds, "
+                              "prompt, conversation, names, judgment) VALUES (70, 'm', '2026-11-20T10:00:00+00:00', ?, '{}', "
+                              "'lokaal', 5, 'p', '[]', ?, ?)",
+                              (json.dumps(old), json.dumps({"Lotte Bakker": "Student"}),
+                               json.dumps({"PL": {"level": 2, "text": "Plant."}})))
+        with FakeOllama() as fake:
+            html = self.page().get_data(as_text=True)
+            self.client.post("/evaluaties/70/advies/vraag", data={"vraag": "Waarom?"})
+            self.assertEqual(self.wait(self.app.extensions["ai_jobs"])["state"], "done")
+        for text in ("advies: niveau 2", "jij: niveau 2", "Lotte Bakker plant.", "Nog te laten zien:", "Vergeleken met jouw oordeel:"):
+            self.assertIn(text, html)
+        self.assertIn('"niveau": 2', fake.calls[0]["history"][0]["content"])   # the old advice as before
+
+    def test_trial_needs_a_text(self):   # F7
+        with FakeOllama(answer={"vaardigheden": [{"code": "PL", "tekst": ""}]}):
+            result = self.client.post("/instellingen/ai-advies/proefvraag").get_json()
+        self.assertFalse(result["ok"])
 
 
 class TestModelChoice(TestJobsAndPage):   # F14 (2026-11-24), F27, F28
@@ -430,7 +500,7 @@ class TestModelChoice(TestJobsAndPage):   # F14 (2026-11-24), F27, F28
             self.assertIn(f"Lokaal model · {ollama.DEFAULT_MODEL} (aangeraden)", html)
             self.assertIn("Lokaal model · gemma4:e4b", html)
             self.assertRegex(html, rf'<option value="lokaal:{ollama.DEFAULT_MODEL}"\s+selected>')
-            self.client.post("/evaluaties/70/advies", data=dict(JUDGMENT, dienst="lokaal:gemma4:e4b"))
+            self.client.post("/evaluaties/70/advies", data=dict(dienst="lokaal:gemma4:e4b"))
             self.wait(self.app.extensions["ai_jobs"])
             html = self.page().get_data(as_text=True)
         self.assertEqual(calls, ["gemma4:e4b"])
@@ -440,7 +510,7 @@ class TestModelChoice(TestJobsAndPage):   # F14 (2026-11-24), F27, F28
     def test_a_model_not_in_ollama_is_refused(self):
         with FakeOllama():
             self.assertEqual(self.client.post("/evaluaties/70/advies",
-                                              data=dict(JUDGMENT, dienst="lokaal:bestaat:niet")).status_code, 400)
+                                              data=dict(dienst="lokaal:bestaat:niet")).status_code, 400)
 
     def test_default_model_in_settings(self):   # F27
         with FakeOllama() as fake:
@@ -472,6 +542,40 @@ class TestModelChoice(TestJobsAndPage):   # F14 (2026-11-24), F27, F28
         self.assertIn("geen geldige modelnaam", bad["error"])
         self.assertTrue(ollama.valid_name("hf.co/org/model:Q4_K_M"))
 
+    def with_embedding_model(self, fake):   # spec 060, F11
+        fake.models = lambda url: [{"name": ollama.DEFAULT_MODEL, "size_gb": 7.2, "embedding": False},
+                                   {"name": "nomic-embed-text:latest", "size_gb": 0.3, "embedding": True}]
+        ollama.models = fake.models
+
+    def test_an_embedding_model_is_no_advice_model(self):   # spec 060, F11
+        with FakeOllama() as fake:
+            self.with_embedding_model(fake)
+            page = self.page().get_data(as_text=True)
+            settings = self.client.get("/instellingen/ollama").get_data(as_text=True)
+            wizard = self.client.get("/instellingen/ai-advies").get_data(as_text=True)
+            response = self.client.post("/instellingen/ai-advies", data={"model": "nomic-embed-text:latest"})
+        self.assertNotIn("lokaal:nomic-embed-text", page)
+        self.assertNotIn('<option value="nomic-embed-text:latest"', settings)
+        self.assertIn("nomic-embed-text:latest staat ook in Ollama, voor vergelijkbaar werk", settings)
+        step3 = wizard[wizard.index('id="stap-3"'):wizard.index('id="stap-4"')]
+        self.assertNotIn('<option value="nomic-embed-text:latest"', step3)
+        self.assertIn("nomic-embed-text:latest is een embeddingmodel", step3)
+        embedding_card = wizard[wizard.index('id="embeddings"'):]
+        self.assertIn('<option value="nomic-embed-text:latest"', embedding_card)    # offered where it belongs
+        self.assertIn("fout=embedding", response.headers["Location"])
+        self.assertEqual(ai_advice.settings(self.db_path)[1], ollama.DEFAULT_MODEL)
+
+    def test_recognising_an_embedding_model(self):   # spec 060, F11
+        with mock.patch.object(ollama, "capabilities", lambda url, m: {"embedding"}):
+            self.assertTrue(ollama.is_embedding("u", "iets"))
+        with mock.patch.object(ollama, "capabilities", lambda url, m: {"completion", "vision"}):
+            self.assertFalse(ollama.is_embedding("u", "gemma4:e4b"))
+        with mock.patch.object(ollama, "capabilities", lambda url, m: set()):   # older Ollama: name and family
+            self.assertTrue(ollama.is_embedding("u", "bge-m3:latest"))
+            self.assertTrue(ollama.is_embedding("u", "qwen3-embedding:0.6b"))
+            self.assertTrue(ollama.is_embedding("u", "eigen-model", ["nomic-bert"]))
+            self.assertFalse(ollama.is_embedding("u", "gemma4:12b-it-qat", ["gemma3"]))
+
 
 class TestLaptopLimits(TestJobsAndPage):   # F29-F32
     def test_defaults_are_as_before(self):
@@ -490,7 +594,7 @@ class TestLaptopLimits(TestJobsAndPage):   # F29-F32
             html = self.client.get("/instellingen/ollama?laptop=ok").get_data(as_text=True)
             self.assertIn("2 van 8", html)
             self.assertRegex(html, r'value="weinig"\s+checked')
-            self.client.post("/evaluaties/70/advies", data=JUDGMENT)
+            self.client.post("/evaluaties/70/advies")
             self.wait(self.app.extensions["ai_jobs"])
             self.client.post("/evaluaties/70/advies/vraag", data={"vraag": "Waarom?"})
             self.wait(self.app.extensions["ai_jobs"])
@@ -621,7 +725,7 @@ class TestChoiceAndPrompts(TestJobsAndPage):   # F14, F18, F19
             self.assertIn('<option value="lokaal:', html)
             self.assertIn('<option value="claude"', html)
             self.assertIn("(via internet)", html)
-            self.client.post("/evaluaties/70/advies", data=dict(JUDGMENT, dienst="claude"))
+            self.client.post("/evaluaties/70/advies", data=dict(dienst="claude"))
             self.assertEqual(self.wait(self.app.extensions["ai_jobs"])["state"], "done")
             html = self.page().get_data(as_text=True)
         self.assertEqual(calls[0][0], "sk-ant-abc123456789")
@@ -641,7 +745,7 @@ class TestChoiceAndPrompts(TestJobsAndPage):   # F14, F18, F19
         self.assertIn("Let op afstemming met de opdrachtgever.", sections[0])   # PL
         self.assertNotIn("Let op afstemming", sections[1])                     # BD
         with FakeOllama() as fake:
-            self.client.post("/evaluaties/70/advies", data=dict(JUDGMENT, dienst="lokaal"))
+            self.client.post("/evaluaties/70/advies", data=dict(dienst="lokaal"))
             self.wait(self.app.extensions["ai_jobs"])
         self.client.post("/instellingen/ai-advies/opdracht", data={"standaard": "1"})
         self.assertEqual(ai_advice.system_prompt(self.db_path), ai_advice.SYSTEM)
@@ -650,7 +754,7 @@ class TestChoiceAndPrompts(TestJobsAndPage):   # F14, F18, F19
 
 class TestDurationAndQuestions(TestJobsAndPage):   # F20, F21
     def advice(self, fake):
-        self.client.post("/evaluaties/70/advies", data=dict(JUDGMENT, dienst="lokaal"))
+        self.client.post("/evaluaties/70/advies", data=dict(dienst="lokaal"))
         self.assertEqual(self.wait(self.app.extensions["ai_jobs"])["state"], "done")
 
     def test_duration_is_shown(self):   # F20
@@ -673,7 +777,7 @@ class TestDurationAndQuestions(TestJobsAndPage):   # F20, F21
         self.assertEqual([m["role"] for m in follow_up["history"]], ["assistant", "user"])
         self.assertIn("Sprintplanning laat afstemming zien.", follow_up["history"][0]["content"])   # the advice
         self.assertIn("Waarom niet niveau 3 bij PL voor Student?", follow_up["history"][1]["content"])   # names replaced
-        for text in ("Vragen over dit advies", "Waarom niet niveau 3 bij PL voor Lotte Bakker?",
+        for text in ("Vragen over dit overzicht", "Waarom niet niveau 3 bij PL voor Lotte Bakker?",
                      "Omdat de afstemming met de opdrachtgever ontbreekt.", "Vraag stellen"):
             self.assertIn(text, html)
         turns = ai_advice.saved(self.conn, 70)["conversation"]
@@ -682,6 +786,15 @@ class TestDurationAndQuestions(TestJobsAndPage):   # F20, F21
             self.client.post("/evaluaties/70/advies/vraag", data={"vraag": "En bij BD?"})
             self.wait(self.app.extensions["ai_jobs"])
         self.assertEqual([m["role"] for m in fake.calls[-1]["history"]], ["assistant", "user", "assistant", "user"])
+
+    def test_own_question_is_shown_with_markdown(self):   # spec 059, F6 and F3
+        with FakeOllama() as fake:
+            self.advice(fake)
+            self.client.post("/evaluaties/70/advies/vraag", data={"vraag": "Waarom niet **3** bij PL?\n- sprint\n- <b>x</b>"})
+            self.wait(self.app.extensions["ai_jobs"])
+            html = self.page().get_data(as_text=True)
+        self.assertIn("Waarom niet <strong>3</strong> bij PL?", html)
+        self.assertIn("<ul><li>sprint</li><li>&lt;b&gt;x&lt;/b&gt;</li></ul>", html)
 
     def test_new_advice_clears_the_conversation(self):   # F21
         with FakeOllama() as fake:
@@ -730,11 +843,11 @@ class TestClaudeVisibility(AdviceCase):   # F22: Claude only for the allowed Por
 class TestRestoreNames(TestJobsAndPage):   # F23: remember the replacement and undo it in the output
     def test_real_names_in_advice_but_placeholders_to_the_ai(self):
         advice = {"vaardigheden": [
-            {"code": "PL", "niveau": 2, "onderbouwing": "Student plant goed; Coach 1 bevestigt dit. De student groeit.",
-             "ontbreekt": "Student kan meer met Coach 1 afstemmen."},
-            {"code": "BD", "niveau": 1, "onderbouwing": "x", "ontbreekt": "y"}]}
+            {"code": "PL", "tekst": "Student plant goed; Coach 1 bevestigt dit. De student groeit. "
+                                    "Student kan meer met Coach 1 afstemmen."},
+            {"code": "BD", "tekst": "x"}]}
         with FakeOllama(answer=advice) as fake:
-            self.client.post("/evaluaties/70/advies", data=dict(JUDGMENT, dienst="lokaal"))
+            self.client.post("/evaluaties/70/advies", data=dict(dienst="lokaal"))
             self.assertEqual(self.wait(self.app.extensions["ai_jobs"])["state"], "done")
             html = self.page().get_data(as_text=True)
         # What went to the AI used placeholders (no real names).
@@ -742,20 +855,19 @@ class TestRestoreNames(TestJobsAndPage):   # F23: remember the replacement and u
         # What is shown has the real names back; "de student" (generic) stays.
         shown = ai_advice.saved(self.conn, 70)
         pl = shown["skills"][0]
-        self.assertIn("Lotte Bakker plant goed; Noor Smit bevestigt", pl["reasoning"])
-        self.assertIn("De student groeit", pl["reasoning"])              # generic lowercase kept
-        self.assertIn("Lotte Bakker kan meer met Noor Smit", pl["missing"])
+        self.assertIn("Lotte Bakker plant goed; Noor Smit bevestigt", pl["text"])
+        self.assertIn("De student groeit", pl["text"])                   # generic lowercase kept
+        self.assertIn("Lotte Bakker kan meer met Noor Smit", pl["text"])
         self.assertIn("Lotte Bakker plant goed", html)
         # The stored advice itself stays anonymized (it is sent back to the AI on a follow-up).
         self.assertIn("Student plant goed", self.conn.execute(
             "SELECT advice FROM ai_advice WHERE review_request_id = 70").fetchone()["advice"])
 
     def test_follow_up_answer_restored_without_leaking_to_the_ai(self):
-        advice = {"vaardigheden": [{"code": "PL", "niveau": 2, "onderbouwing": "Student plant.", "ontbreekt": "-"},
-                                   {"code": "BD", "niveau": 1, "onderbouwing": "x", "ontbreekt": "y"}]}
+        advice = {"vaardigheden": [{"code": "PL", "tekst": "Student plant."}, {"code": "BD", "tekst": "x"}]}
         answer = "Student kan bij Coach 1 navragen hoe de planning overkwam."
         with FakeOllama(answer=advice) as fake:
-            self.client.post("/evaluaties/70/advies", data=dict(JUDGMENT, dienst="lokaal"))
+            self.client.post("/evaluaties/70/advies", data=dict(dienst="lokaal"))
             self.wait(self.app.extensions["ai_jobs"])
         with FakeOllama(answer=advice, delay=0) as fake:
             fake.answer = advice  # advice path returns dict; the follow-up asks for free text
@@ -818,7 +930,7 @@ class TestWaitAndProgress(TestJobsAndPage):   # F33, F34, F35
             self.assertIn('name="wachten" min="5" max="60" value="15"', html)
             self.client.post("/instellingen/ai-advies/laptop", data={"kernen": "2", "materiaal": "veel", "wachten": "30"})
             self.client.post("/instellingen/ai-advies/proefvraag")
-            self.client.post("/evaluaties/70/advies", data=JUDGMENT)
+            self.client.post("/evaluaties/70/advies")
             self.wait(self.app.extensions["ai_jobs"])
         self.assertEqual(ai_advice.laptop(self.db_path)["wait"], 30)
         self.assertEqual([c["options"]["timeout"] for c in fake.calls], [1800, 1800])
@@ -843,7 +955,7 @@ class TestWaitAndProgress(TestJobsAndPage):   # F33, F34, F35
         write = ai_advice.progress_view({"phase": "write", "started_at": now - 300, "phase_at": now - 30, "last_at": now - 1,
                                          "chars": len(raw), "raw": raw, "expected_chars": 3600,
                                          "names": {"Lotte Bakker": "Student"}}, now)
-        self.assertEqual(write["label"], "Advies schrijven")
+        self.assertEqual(write["label"], "Overzicht schrijven")
         self.assertIn("tekens geschreven, schrijft nu", write["detail"])
         self.assertIn("Lotte Bakker plant voor het team.", write["preview"])   # F23: the real name back
         self.assertIn("Nog te laten zien: Meer", write["preview"])
@@ -855,7 +967,7 @@ class TestWaitAndProgress(TestJobsAndPage):   # F33, F34, F35
     def test_card_shows_the_progress(self):   # F34 acceptance
         with FakeOllama(delay=5):
             jobs = self.app.extensions["ai_jobs"]
-            self.client.post("/evaluaties/70/advies", data=JUDGMENT)
+            self.client.post("/evaluaties/70/advies")
             for _ in range(300):
                 if (jobs.status(70) or {}).get("phase") == "read":
                     break
@@ -959,7 +1071,7 @@ class TestRetryWithLess(TestJobsAndPage):   # F37, F38
                     raise ollama.OllamaError(self.TOO_LARGE, "HTTP 400 op /api/chat")
                 return original(url, model, system, user, schema, **kwargs)
             ollama.chat = chat
-            self.client.post("/evaluaties/70/advies", data=JUDGMENT)
+            self.client.post("/evaluaties/70/advies")
             status = self.wait(self.app.extensions["ai_jobs"])
         self.assertEqual(status["state"], "done")
         self.assertEqual(len(calls), 2)
@@ -972,7 +1084,7 @@ class TestRetryWithLess(TestJobsAndPage):   # F37, F38
             def chat(*args, **kwargs):
                 raise ollama.OllamaError(self.TOO_LARGE, "HTTP 400 op /api/chat")
             ollama.chat = chat
-            self.client.post("/evaluaties/70/advies", data=JUDGMENT)
+            self.client.post("/evaluaties/70/advies")
             status = self.wait(self.app.extensions["ai_jobs"])
             html = self.client.get("/evaluaties/70/advies").get_data(as_text=True)
         self.assertEqual(status["state"], "error")

@@ -104,6 +104,31 @@ def texts(path: Path = SOURCE) -> dict[str, dict[int, dict]]:
         return {}
 
 
+@lru_cache(maxsize=1)
+def intros(path: Path = SOURCE) -> dict[str, str]:
+    """Spec 061, F10: per skill the general description, the paragraphs between "## OC – ..." and the
+    first level, as plain text (taken over literally)."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return {}
+    result: dict[str, list[str]] = {}
+    skill = None
+    for line in lines:
+        if line.startswith("## "):
+            match = _SKILL.match(line)
+            skill = match.group(1) if match and match.group(1) in SKILLS else None
+        elif line.startswith("### "):
+            skill = None
+        elif skill and not line.startswith("<a id="):
+            result.setdefault(skill, []).append(line)
+    return {code: re.sub(r"\n{3,}", "\n\n", "\n".join(body)).strip() for code, body in result.items()}
+
+
+def intro(skill: str) -> str:
+    return intros().get(skill, "")
+
+
 def level_text(skill: str, level: str | int | None) -> dict | None:
     """The LEF text of one level (1-4), or None (startniveau has no text in LEF)."""
     try:

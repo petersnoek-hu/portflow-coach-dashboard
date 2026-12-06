@@ -85,7 +85,7 @@ class TestConversation(PanelCase):   # F2
 
 class TestWhereToClick(PanelCase):   # F3
     def test_cells_on_overview_evaluations_and_student_page(self):
-        for path in ("/", "/evaluaties?wie=iedereen", "/studenten/1"):
+        for path in ("/", "/studenten/1"):   # spec 057, F6: no table on Evaluaties any more
             with self.subTest(path=path):
                 html = self.client.get(path).get_data(as_text=True)
                 self.assertIn('href="/studenten/1/evaluaties?verzoeken=7" data-feedback', html)   # OC

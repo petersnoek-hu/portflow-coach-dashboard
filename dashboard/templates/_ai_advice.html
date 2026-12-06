@@ -1,4 +1,4 @@
-{# Spec 040: the card "Advies (AI)" at the bottom of the evaluation page; app.js replaces it while
+{# Spec 040, 053: the card "Overzicht (AI)" at the bottom of the evaluation page; app.js replaces it while
    an advice is being made (F4). #}
 {% set job = advice_job %}
 {% set busy = job and job.state == "running" %}
@@ -21,29 +21,30 @@
 <section class="card ai-advice" id="ai-advies" aria-labelledby="ai-advice-title"
          data-advice="{{ url_for('ai.advice_card', request_id=advice_request_id) }}"{% if busy %} data-advice-busy{% endif %}>
   <div class="ai-advice-head">
-    <h2 id="ai-advice-title">Advies (AI)</h2>
+    <h2 id="ai-advice-title">Overzicht (AI)</h2>
     {% if advice %}<span class="muted">{{ advice.service_label }} · {{ advice.model }} · {{ advice.date }}{% if advice.duration %} · het model deed er {{ advice.duration }} over{% endif %}</span>{% endif %}
   </div>
-  <p class="ai-advice-note">Dit advies is gemaakt door een AI-model. Het kan kloppen of niet kloppen: jij beslist over het niveau, in Portflow.</p>
+  <p class="ai-advice-note">Dit overzicht is gemaakt door een AI-model. Het kan kloppen of niet kloppen; lees bij twijfel het werk van de student zelf.</p>
 
   {% if not advice_services %}{# F10 #}
   <p class="wizard-check is-todo">Er is nog geen AI ingesteld{% if not advice_ready.version %} (Ollama is niet gevonden op deze laptop){% elif not advice_ready.has_model %} (het model {{ advice_ready.model }} staat nog niet in Ollama){% endif %}.</p>
-  <a class="button button-secondary" href="{{ url_for('ai.setup') }}">AI-advies instellen</a>
+  <a class="button button-secondary" href="{{ url_for('ai.setup') }}">AI-overzicht instellen</a>
   {% else %}
 
   {% if advice_counts %}{# F2 #}
   <details class="ai-advice-sent">
     <summary>Wat gaat er naar het model?</summary>
     <ul>
-      <li>Jouw eigen oordeel per vaardigheid: het niveau en je toelichting.</li>
       <li>De toelichting en de zelfevaluatie van {{ advice_counts.skills }} vaardighe{{ "id" if advice_counts.skills == 1 else "den" }}, met het niveau dat de student vraagt.</li>
-      <li>De LEF-teksten van alle niveaus van die vaardigheden.</li>
-      <li>{{ advice_counts.evidence }} bewijsstuk{{ "ken" if advice_counts.evidence != 1 }} uit deze semesterperiode{% if advice_counts.files %}, waarvan {{ advice_counts.files }} met bestanden (de tekst, of een afbeelding als afbeelding){% endif %}.</li>
-      <li>{{ advice_counts.earlier }} eerdere beoordeling{{ "en" if advice_counts.earlier != 1 }} en {{ advice_counts.feedback }} feedbackbericht{{ "en" if advice_counts.feedback != 1 }}{% if advice_counts.remarks %} en {{ advice_counts.remarks }} opmerking{{ "en" if advice_counts.remarks != 1 }}{% endif %}.</li>
+      <li>De LEF-teksten van die vaardigheden: de algemene omschrijving en alle niveaus.</li>
+      <li>{{ advice_counts.evidence }} bewijsstuk{{ "ken" if advice_counts.evidence != 1 }} die de student met @ noemt{% if advice_counts.files %}, waarvan {{ advice_counts.files }} met bestanden{% endif %}.
+        Van elk bewijsstuk gaan de tekst en <strong>alle bestanden</strong> eronder mee: Word, PowerPoint, Excel en pdf als tekst,
+        afbeeldingen als afbeelding (samen hoogstens {{ max_images }}, als het model afbeeldingen kan lezen), andere bestanden zoals video alleen met hun naam.</li>
+      <li>{{ advice_counts.earlier }} eerdere beoordeling{{ "en" if advice_counts.earlier != 1 }} van dit semester, en {{ advice_counts.feedback }} feedbackbericht{{ "en" if advice_counts.feedback != 1 }}{% if advice_counts.remarks %} en {{ advice_counts.remarks }} opmerking{{ "en" if advice_counts.remarks != 1 }}{% endif %} bij die bewijsstukken.</li>
     </ul>
     <p class="muted">Namen worden vervangen door "Student", "Coach 1", "Medestudent 1" enzovoort; in afbeeldingen kan dat niet. Met het lokale model blijft alles op deze laptop; met een AI "via internet" gaat het naar die dienst.</p>
     {% if advice and (advice.counts.names_only or advice.counts.cut) %}
-    <p class="muted">Bij het vorige advies gingen {{ (advice.counts.names_only|length) + advice.counts.cut }} bewijsstuk(ken) mee met alleen de naam{% if advice.counts.names_only %}: {{ advice.counts.names_only|join(", ") }}{% endif %}.</p>
+    <p class="muted">Bij het vorige overzicht gingen {{ (advice.counts.names_only|length) + advice.counts.cut }} bewijsstuk(ken) mee met alleen de naam{% if advice.counts.names_only %}: {{ advice.counts.names_only|join(", ") }}{% endif %}.</p>
     {% endif %}
     {% if advice and (advice.counts.images_dropped or advice.counts.shortened) %}{# F39 #}
     <p class="muted">Om in het geheugen van het model te passen{% if advice.counts.images_dropped %} gingen {{ advice.counts.images_dropped }} afbeelding{{ "en" if advice.counts.images_dropped != 1 }} niet mee{% endif %}{% if advice.counts.images_dropped and advice.counts.shortened %}, en{% endif %}{% if advice.counts.shortened %} gingen {{ advice.counts.shortened }} eerdere beoordeling(en) of feedbackbericht(en) mee zonder tekst (de oudste){% endif %}.</p>
@@ -52,74 +53,61 @@
   {% endif %}
 
   {% if busy and job.kind == "advice" %}{# F4 #}
-  <p class="muted">Advies wordt gemaakt met {{ job.service_label }}. Dit kan een paar minuten duren; je kunt intussen verder op de pagina en het advies verschijnt hier vanzelf.</p>
+  <p class="muted">Overzicht wordt gemaakt met {{ job.service_label }}. Dit kan een paar minuten duren; je kunt intussen verder op de pagina en het overzicht verschijnt hier vanzelf.</p>
   {{ progress_block(advice_progress) }}
   {% else %}
   {% if job and job.kind == "advice" and job.state in ("error", "stopped") %}<p class="panel-message" role="alert">{{ job.error }}</p>{% endif %}
-  <form method="post" action="{{ url_for('ai.advice_start', request_id=advice_request_id) }}" data-advice-form data-judgment-form>
-    {# F24: first the assessor's own judgment, per requested skill #}
-    <fieldset class="ai-judgment">
-      <legend>Jouw oordeel</legend>
-      <p class="muted">Vul eerst zelf per vaardigheid een niveau en een toelichting in. Daarna kun je het advies vragen; de AI vergelijkt zijn advies met jouw oordeel.</p>
-      {% for s in judgment_skills %}{% set own = judgment.get(s.code) or {} %}
-      <div class="ai-judgment-skill">
-        <label class="ai-judgment-level"><span><span class="skill-code">{{ s.code }}</span> {{ s.name }} <span class="muted">({{ s.assessor }})</span></span>
-          <select name="oordeel_niveau_{{ s.code }}" required>
-            <option value="" {% if own.level is none %}selected{% endif %}>Niveau…</option>
-            {% for n in range(5) %}<option value="{{ n }}" {% if own.level == n %}selected{% endif %}>{{ n }}</option>{% endfor %}
-          </select>
-        </label>
-        <textarea name="oordeel_{{ s.code }}" rows="2" required aria-label="Toelichting bij {{ s.code }}" placeholder="Waarom dit niveau?">{{ own.text or "" }}</textarea>
-      </div>
-      {% endfor %}
-    </fieldset>
-    {% if judgment_error %}<p class="panel-message" role="alert">{{ judgment_error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('ai.advice_start', request_id=advice_request_id) }}" data-advice-form>
     <div class="ai-advice-ask">
       <label>AI <select name="dienst">
         {% for s in advice_services %}<option value="{{ s.key }}" {% if s.key == advice_choice %}selected{% endif %}>{{ s.label }}</option>{% endfor %}
       </select></label>
-      <button class="button{% if advice %} button-secondary{% endif %}" type="submit" {% if busy or not judgment_complete %}disabled{% endif %}>{% if advice %}Opnieuw vragen{% else %}Advies vragen{% endif %}</button>
-      <span class="muted" data-judgment-hint {% if judgment_complete %}hidden{% endif %}>Vul eerst je eigen oordeel in.</span>
-      {% if advice and advice.conversation %}<span class="muted">Een nieuw advies wist het gesprek hieronder.</span>{% endif %}
+      <button class="button{% if advice %} button-secondary{% endif %}" type="submit" {% if busy %}disabled{% endif %}>{% if advice %}Opnieuw vragen{% else %}Overzicht vragen{% endif %}</button>
+      {% if advice and advice.conversation %}<span class="muted">Een nieuw overzicht wist het gesprek hieronder.</span>{% endif %}
     </div>
   </form>
   {% endif %}
   {% endif %}
 
-  {% if advice %}{# F5, F6 #}
+  {% if advice %}{# spec 061, F2; F6: an advice of the old form as it was #}
   <div class="ai-advice-skills">
     {% for s in advice.skills %}
     <article class="ai-advice-skill">
+      {% if not s.legacy %}
+      <h3><span class="skill-code">{{ s.code }}</span> {{ s.name }}{% if advice_assessors.get(s.code) %} <span class="muted">· {{ advice_assessors[s.code] }}</span>{% endif %}</h3>
+      <div class="ai-md">{{ s.text|markdown }}</div>{# spec 059 #}
+      {% else %}
       <h3><span class="skill-code">{{ s.code }}</span> {{ s.name }}
         {% if s.own %}<span class="ai-advice-own" title="Jouw oordeel">jij: niveau {{ s.own.level }}</span>{% endif %}
         <span class="ai-advice-level{% if not s.own %} is-alone{% endif %}" title="Voorgesteld niveau (AI)">advies: niveau {{ s.level }}</span></h3>
-      <p>{{ s.reasoning }}</p>
-      {% if s.difference %}<p class="ai-advice-difference"><strong>Vergeleken met jouw oordeel:</strong> {{ s.difference }}</p>{% endif %}
-      {% if s.missing %}<p class="ai-advice-missing"><strong>Nog te laten zien:</strong> {{ s.missing }}</p>{% endif %}
+      <div class="ai-md">{{ s.reasoning|markdown }}</div>{# spec 059 #}
+      {% if s.difference %}<div class="ai-advice-difference ai-md ai-md-labelled"><strong>Vergeleken met jouw oordeel:</strong> {{ s.difference|markdown }}</div>{% endif %}
+      {% if s.missing %}<div class="ai-advice-missing ai-md ai-md-labelled"><strong>Nog te laten zien:</strong> {{ s.missing|markdown }}</div>{% endif %}
+      {% endif %}
     </article>
     {% endfor %}
   </div>
   {% endif %}
   {% if advice %}{# F21: follow-up questions #}
   <div class="ai-chat">
-    <h3>Vragen over dit advies</h3>
+    <h3>Vragen over dit overzicht</h3>
     {% for turn in advice.conversation %}
-    <div class="ai-chat-question"><p class="feedback-meta"><strong>Jij</strong> · {{ turn.date }}</p><p class="feedback-text">{{ turn.question }}</p></div>
-    <div class="ai-chat-answer"><p class="feedback-meta"><strong>{{ advice.service_label }}</strong>{% if turn.duration %} · in {{ turn.duration }}{% endif %}</p><p class="feedback-text">{{ turn.answer }}</p></div>
+    <div class="ai-chat-question"><p class="feedback-meta"><strong>Jij</strong> · {{ turn.date }}</p><div class="feedback-text ai-md">{{ turn.question|markdown }}</div></div>
+    <div class="ai-chat-answer"><p class="feedback-meta"><strong>{{ advice.service_label }}</strong>{% if turn.duration %} · in {{ turn.duration }}{% endif %}</p><div class="feedback-text ai-md">{{ turn.answer|markdown }}</div></div>
     {% endfor %}
     {% if busy and job.kind == "question" %}
-    <div class="ai-chat-question"><p class="feedback-meta"><strong>Jij</strong></p><p class="feedback-text">{{ job.question }}</p></div>
+    <div class="ai-chat-question"><p class="feedback-meta"><strong>Jij</strong></p><div class="feedback-text ai-md">{{ job.question|markdown }}</div></div>
     {{ progress_block(advice_progress) }}
     {% else %}
     {% if job and job.kind == "question" and job.state in ("error", "stopped") %}<p class="panel-message" role="alert">{{ job.error }}</p>{% endif %}
     {% if advice.can_ask %}
     <form method="post" action="{{ url_for('ai.advice_question', request_id=advice_request_id) }}" class="ai-chat-form" data-advice-form>
       <label for="ai-vraag" class="muted">Stel een vervolgvraag aan {{ advice.service_label }}{% if advice.service == "claude" %} (via internet){% endif %}</label>
-      <textarea id="ai-vraag" name="vraag" rows="3" required placeholder="Bijvoorbeeld: Waarom niet niveau 3 bij PL?"></textarea>
+      <textarea id="ai-vraag" name="vraag" rows="3" required placeholder="Bijvoorbeeld: Welke feedback kreeg de student op de planning bij PL?"></textarea>
       <button class="button" type="submit" {% if busy %}disabled{% endif %}>Vraag stellen</button>
     </form>
     {% else %}
-    <p class="muted">Vraag eerst opnieuw een advies om vervolgvragen te kunnen stellen.</p>
+    <p class="muted">Vraag eerst opnieuw een overzicht om vervolgvragen te kunnen stellen.</p>
     {% endif %}
     {% endif %}
   </div>

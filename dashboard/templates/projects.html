@@ -16,6 +16,7 @@
     <strong>{{ confirm.full_name }} verwijderen?</strong>
     {% if confirm.students %}In {{ confirm.full_name }} zitten {{ confirm.students|length }} student{{ "en" if confirm.students|length != 1 }}; {{ "zij komen" if confirm.students|length != 1 else "die komt" }} bij Zonder project.
     {% else %}Er zitten geen studenten in dit project.{% endif %}
+    {% if confirm_notes %}Ook {{ "de " ~ confirm_notes ~ " notities" if confirm_notes != 1 else "de notitie" }} over dit project {{ "worden" if confirm_notes != 1 else "wordt" }} verwijderd.{% endif %}{# spec 058, F9 #}
   </p>
   <div class="actions">
     <a class="button button-secondary" href="{{ url_for('pages.squads') }}">Annuleren</a>

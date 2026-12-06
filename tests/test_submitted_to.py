@@ -9,6 +9,7 @@ from dashboard import overview, progress, timeline
 from dashboard.portflow_fetch import open_reviewers, request_status
 from tests.test_fetch import FetchTestCase, item
 from tests.test_student_page import StudentPageCase
+from tests.test_timeline import week_totals
 
 PERIOD = (date(2026, 9, 1), date(2027, 1, 31))
 
@@ -72,8 +73,8 @@ class TestTables(PageCase):   # F2, F3, F4
         self.assertIn("ingediend bij jou", oc)                 # F3
         self.assertIn("ingediend bij een collega", pl)
 
-    def test_student_page_and_evaluations_use_the_same_cell(self):
-        for path in ("/studenten/1", "/evaluaties?wie=iedereen"):
+    def test_student_page_and_overview_use_the_same_cell(self):
+        for path in ("/studenten/1", "/?wie=iedereen"):
             self.assertIn("has-pending pending-other", self.html(path), path)
 
     def test_legend_has_two_items(self):   # F4
@@ -104,19 +105,19 @@ class TestTables(PageCase):   # F2, F3, F4
 
 class TestCharts(PageCase):   # F6: the chart on Evaluaties shows both; F7: the student page only "bij mij"
     def test_acceptance_week_counts_both(self):
-        weeks = timeline.week_counts([self.row()], *PERIOD)
+        weeks = week_totals(timeline.swarm([self.row()], *PERIOD))
         self.assertEqual(sum(w["pending"] for w in weeks), 1)            # OC to me
         self.assertEqual(sum(w["pending_other"] for w in weeks), 1)      # PL to a colleague (purple again, 2026-12-02)
         week = next(w for w in weeks if w["pending"])
         self.assertEqual(week["total"], week["achieved"] + week["pending"] + week["pending_other"])
 
     def test_chart_shows_colleague_in_purple(self):
-        html = self.html("/evaluaties?wie=iedereen")
+        html = self.html("/?wie=iedereen")
         chart = html.split('data-live="week-chart"')[1]
-        self.assertIn("1 ingediend bij mij", chart)
-        self.assertIn("1 ingediend bij collega", chart)
-        self.assertIn('class="timeline-pending-other"', chart)
-        self.assertIn("ingediend bij collega (?)", chart)                # legend
+        # spec 056: one dot each, in the colour of the group; the status is in the tooltip
+        self.assertIn("OC Overzicht creëren · ? · ingediend bij jou", chart)
+        self.assertRegex(chart, r"PL Plannen · \? · ingediend bij (een collega|[A-Z])")
+        self.assertIn("ingediend bij collega (?)", chart)                # the tick of spec 051
 
     def test_student_blocks_both(self):   # F7 (2026-12-02): purple blocks again
         week = next(w for w in timeline.student_weeks(self.row(), *PERIOD) if w["pending"])
@@ -133,15 +134,15 @@ class TestCharts(PageCase):   # F6: the chart on Evaluaties shows both; F7: the 
 
 class TestWeekKinds(PageCase):   # spec 051
     def test_hidden_kind_left_out_of_total(self):   # F2
-        weeks = timeline.week_counts([self.row()], *PERIOD, hidden=["pending_other"])
+        swarm = timeline.swarm([self.row()], *PERIOD, hidden=["pending_other"])
+        weeks = week_totals(swarm)
         self.assertEqual(sum(w["pending_other"] for w in weeks), 0)
-        self.assertEqual(sum(w["total"] for w in weeks), sum(w["achieved"] + w["pending"] for w in weeks))
-        self.assertEqual(sum(w["all"] for w in weeks), sum(w["total"] for w in weeks) + 1)
+        self.assertEqual(swarm["all"], len(swarm["dots"]) + 1)
         blocks = timeline.student_weeks(self.row(), *PERIOD, hidden=["achieved"])
         self.assertEqual(sorted(b["category"] for w in blocks for b in w["blocks"]), ["pending", "pending_other"])
 
     def test_three_ticks_on_both_pages(self):   # F1
-        for path in ("/evaluaties?wie=iedereen", "/studenten/1"):
+        for path in ("/?wie=iedereen", "/studenten/1"):
             html = self.html(path)
             self.assertEqual(len(re.findall(r'name="soort" value="[a-z_]+" checked', html)), 3, path)
 
@@ -155,15 +156,15 @@ class TestWeekKinds(PageCase):   # spec 051
         self.assertNotIn("skill-block skill-social", html)
 
     def test_everything_off(self):   # F3
-        self.client.post("/evaluaties/grafiek", data={"next": "/evaluaties"})
-        for path in ("/evaluaties?wie=iedereen", "/studenten/1"):
+        self.client.post("/evaluaties/grafiek", data={"next": "/"})
+        for path in ("/?wie=iedereen", "/studenten/1"):
             html = self.html(path)
             self.assertIn("Alle soorten staan uit. Zet een vinkje aan om evaluaties te zien.", html)
             self.assertIn('name="soort" value="pending"', html)
 
     def test_foreign_next_is_refused(self):   # F5
         response = self.client.post("/evaluaties/grafiek", data={"soort": ["pending"], "next": "//example.com"})
-        self.assertEqual(response.headers["Location"], "/evaluaties")
+        self.assertEqual(response.headers["Location"], "/")   # spec 056: the beeswarm is on Overzicht
 
 
 class TestColours(PageCase):   # F9
@@ -180,7 +181,7 @@ class TestColours(PageCase):   # F9
         form = dict(overview.SUBMITTED_DEFAULTS, other_bg="#F8DFC8")
         response = self.client.post("/instellingen/kleuren-ingediend", data=form)
         self.assertEqual(response.status_code, 302)
-        for path in ("/", "/evaluaties?wie=iedereen", "/studenten/1"):
+        for path in ("/", "/?wie=iedereen", "/studenten/1"):
             self.assertIn("--other-bg: #f8dfc8;", self.html(path), path)
         self.assertIn('name="other_bg" value="#f8dfc8"', self.html("/instellingen"))
         self.client.post("/instellingen/kleuren-ingediend", data={"actie": "standaard"})

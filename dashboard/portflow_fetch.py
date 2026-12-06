@@ -283,6 +283,7 @@ class Fetcher:
         self.fetched: set[int] = set()   # spec 039: the students done in this round
         self.skipped = 0                 # spec 047: students left alone in this round (unchanged)
         self.full = False                # spec 047, F4: Shift+click round
+        self.after_round = None          # spec 060, F2: called after a completed round
         self._lock = threading.Lock()
 
     # Starting -------------------------------------------------------------
@@ -671,3 +672,8 @@ class Fetcher:
                 db.set_setting(self.database, S_LAST_FETCH_FAILED, json.dumps(failed_names))
             with self._lock:
                 self.running = False
+            if completed and self.after_round:
+                try:
+                    self.after_round()
+                except Exception:
+                    pass   # the embeddings (spec 060) must never break a refresh round

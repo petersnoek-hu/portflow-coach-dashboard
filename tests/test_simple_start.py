@@ -361,7 +361,7 @@ class TestVisibleFetch(SimpleStartCase):
     def test_pages_mark_their_students_and_live_parts(self):   # spec 041, F1-F3, F7
         self.connect()
         sid = self.ids()["Bram Visser"]
-        for path, query in (("/evaluaties", {"wie": "iedereen"}), (f"/studenten/{sid}", {}), ("/", {})):
+        for path, query in ((f"/studenten/{sid}", {}), ("/", {})):   # spec 057, F6: Evaluaties has no students
             with self.subTest(path=path):
                 html = self.html(path, **query)
                 self.assertIn(f'data-student-id="{sid}"', html)

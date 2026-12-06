@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{# Spec 040, F12: the wizard "AI-advies instellen": step by step, with a check by the dashboard
+{# Spec 040, F12: the wizard "AI-overzicht instellen": step by step, with a check by the dashboard
    after every step. The checks run when the page opens; "Controleren" opens it again. #}
 {% macro step_head(number, key, title) %}
   <summary class="wizard-step-head">
@@ -13,16 +13,31 @@
 {% endmacro %}
 {% block content %}
 <section class="card wizard-intro">
-  <h2>AI-advies instellen</h2>
+  <h2>AI-overzicht instellen</h2>
   <p class="muted">Bij een evaluatie kan een AI een advies over het niveau geven. Hieronder stel je de AI's in die je wilt gebruiken;
     op de pagina van een evaluatie kies je per keer welke. Het lokale model is het veiligst: daarbij gaat er niets van je laptop af.</p>
-  <nav class="wizard-toc"><a href="#lokaal">Lokaal model</a>{% if claude.allowed %} · <a href="#claude">Claude</a>{% endif %} · <a href="#opdracht">Opdracht aan de AI</a></nav>
+  {# Spec 060, F11: two kinds of model, each with its own card #}
+  <div class="model-kinds">
+    <a class="model-kind" href="#lokaal">
+      <span class="model-kind-label kind-language">Taalmodel</span>
+      <strong>Schrijft het advies</strong>
+      <span class="muted">Leest de evaluatie en schrijft tekst. Groot (enkele GB). Bijvoorbeeld {{ default_model }}.</span>
+    </a>
+    <a class="model-kind" href="#embeddings">
+      <span class="model-kind-label kind-embedding">Embeddingmodel</span>
+      <strong>Vindt vergelijkbaar werk</strong>
+      <span class="muted">Zet tekst om naar getallen om te vergelijken; schrijft zelf niets. Klein (ongeveer 1 GB). Bijvoorbeeld {{ embed.default }}.</span>
+    </a>
+  </div>
+  <p class="muted">Beide draaien in Ollama op deze laptop, maar ze zijn niet uitwisselbaar: een embeddingmodel kan geen advies geven.</p>
+  <nav class="wizard-toc"><a href="#lokaal">Taalmodel</a> · <a href="#embeddings">Embeddingmodel</a>{% if claude.allowed %} · <a href="#claude">Claude</a>{% endif %} · <a href="#opdracht">Opdracht aan de AI</a></nav>
 </section>
 
 <section class="card wizard" id="lokaal" aria-labelledby="wizard-title">
-  <h2 id="wizard-title">Lokaal model (Ollama)</h2>
-  <p class="muted">In vier stappen zet je een AI-model op deze laptop klaar. Het dashboard controleert na elke stap of het gelukt is.
+  <h2 id="wizard-title"><span class="model-kind-label kind-language">Taalmodel</span> Lokaal model voor het advies (Ollama)</h2>
+  <p class="muted">In vier stappen zet je een taalmodel op deze laptop klaar. Het dashboard controleert na elke stap of het gelukt is.
     Het model draait in het programma Ollama, op je eigen laptop: er gaan geen gegevens van studenten naar internet.</p>
+  {% if request.args.get("fout") == "embedding" %}<p class="panel-message" role="alert">Dat is een embeddingmodel: dat kan geen advies schrijven. Kies een taalmodel; het embeddingmodel stel je in bij Embeddingmodel.</p>{% endif %}
   {% if request.args.get("fout") == "adres" %}<p class="panel-message" role="alert">Het adres van Ollama moet op deze laptop zijn, bijvoorbeeld http://127.0.0.1:11434.</p>{% endif %}
 
   {# Step 1: the laptop #}
@@ -89,7 +104,7 @@
       {% if steps.ollama %}
       <form method="post" action="{{ url_for('ai.save_settings') }}" class="wizard-form">
         <input type="hidden" name="stap" value="3">
-        <label>Model
+        <label>Taalmodel
           <select name="model" onchange="this.form.submit()">
             {% set names = state.models|map(attribute="name")|list %}
             {% if default_model not in names %}<option value="{{ default_model }}" {% if state.model == default_model %}selected{% endif %}>{{ default_model }} (voorstel, nog niet gedownload)</option>{% endif %}
@@ -99,6 +114,7 @@
         </label>
         <noscript><button class="button button-secondary" type="submit">Kiezen</button></noscript>
       </form>
+      {% if state.embedding_models %}<p class="muted">Hier staan alleen taalmodellen. {{ state.embedding_models|map(attribute="name")|join(", ") }} {{ "is een embeddingmodel" if state.embedding_models|length == 1 else "zijn embeddingmodellen" }}: zie <a href="#embeddings">Embeddingmodel</a>.</p>{% endif %}
       {% if not steps.model %}
       <div class="wizard-pull" data-pull-status="{{ url_for('ai.pull_status') }}">
         <form method="post" action="{{ url_for('ai.pull') }}" data-pull-form>
@@ -141,7 +157,7 @@
     <p class="wizard-check is-ok"><strong>Klaar.</strong> Op de pagina van een evaluatie (Evaluaties › Te beoordelen › een verzoek) kies je onderaan het lokale model en klik je op <strong>Advies vragen</strong>.</p>
     <a class="button" href="{{ url_for('pages.evaluations') }}">Naar Evaluaties</a>
     {% else %}
-    <p class="muted">Als alle stappen klaar zijn, kun je bij een evaluatie AI-advies vragen.</p>
+    <p class="muted">Als alle stappen klaar zijn, kun je bij een evaluatie AI-overzicht vragen.</p>
     {% endif %}
   </div>
 
@@ -154,6 +170,58 @@
       <p class="muted">Alleen een adres op deze laptop zelf (127.0.0.1 of localhost).</p>
     </form>
   </details>
+</section>
+
+{# Spec 060, F9: the embedding model, apart from the language model, and preparing comparable work (F1) #}
+<section class="card wizard" id="embeddings" aria-labelledby="embeddings-title">
+  <h2 id="embeddings-title"><span class="model-kind-label kind-embedding">Embeddingmodel</span> Voor vergelijkbaar werk (Ollama)</h2>
+  <p class="muted">Om vergelijkbaar werk te vinden zet het dashboard teksten om naar getallen (embeddings). Daarvoor is een apart, klein model nodig,
+    naast het taalmodel voor het advies; het schrijft zelf geen tekst. Het draait ook in Ollama op deze laptop. Alleen evaluaties die jij zelf hebt beoordeeld worden bewaard,
+    plus verzoeken aan jou die nog openstaan; namen worden eerst vervangen.</p>
+
+  <form method="post" action="{{ url_for('ai.embedding_model_save') }}" class="wizard-form">
+    <label>Embeddingmodel <select name="model" onchange="this.form.submit()">
+      {% for m in embed.models %}<option value="{{ m.name }}" {% if m.name == embed.model %}selected{% endif %}>{{ m.name }}{% if m.name == embed.default %} (aangeraden){% endif %} · {{ m.size }}</option>{% endfor %}
+      {% if embed.model not in embed.models|map(attribute="name") %}<option value="{{ embed.model }}" selected>{{ embed.model }}</option>{% endif %}
+    </select></label>
+    <noscript><button class="button button-secondary" type="submit">Kiezen</button></noscript>
+  </form>
+  {% for m in embed.models %}{% if m.name == embed.model %}<p class="muted">{{ m.note }}</p>{% endif %}{% endfor %}
+  {% if embed.has_model %}
+  <p class="wizard-check is-ok">{{ embed.model }} staat in Ollama.</p>
+  {% else %}
+  <p class="wizard-check is-todo">{{ embed.model }} staat nog niet in Ollama{% if embed.error %} ({{ embed.error }}){% endif %}.</p>
+  <div class="wizard-pull" data-pull-status="{{ url_for('ai.pull_status') }}" data-pull-hash="embeddings">
+    <form method="post" action="{{ url_for('ai.embedding_pull') }}" data-pull-form>
+      <button class="button" type="submit" {% if embed.pull.running %}disabled{% endif %}>Model downloaden</button>
+    </form>
+    <div class="wizard-progress" {% if not (embed.pull.running and embed.pull.model == embed.model) %}hidden{% endif %}>
+      <progress max="100" value="{{ ((embed.pull.done / embed.pull.total * 100) if embed.pull.total else 0)|round|int }}"></progress>
+      <span class="muted" data-pull-text>{{ embed.pull.error or embed.pull.status }}</span>
+    </div>
+    <p class="muted">Of typ in een Terminal (Mac) of Opdrachtprompt (Windows): <code>ollama pull {{ embed.model }}</code></p>
+  </div>
+  {% endif %}
+
+  <h3>Jouw beoordelingen</h3>
+  {% set c = embed.counts %}
+  <p>{{ c.assessments }} beoordeling{{ "en" if c.assessments != 1 }} · {{ c.evidence }} bewijsstuk{{ "ken" if c.evidence != 1 }} · {{ c.chunks }} stuk{{ "ken" if c.chunks != 1 }} tekst{% if c.open %} · {{ c.open }} open verzoek{{ "en" if c.open != 1 }} (nog niet beoordeeld){% endif %}</p>
+  <p class="muted">{% if embed.updated %}Laatst bijgewerkt {{ embed.updated }}. Na elke keer Verversen komen nieuwe beoordelingen er vanzelf bij.{% else %}Nog niet opgehaald. De eerste keer haalt het dashboard bij al je eigen beoordelingen de bewijsstukken uit Portflow op; dat kan lang duren. Daarna gaat het vanzelf.{% endif %}</p>
+  {% set job = embed.job %}
+  <div class="embed-job" data-embed-status="{{ url_for('ai.embedding_status') }}" {% if job.running %}data-embed-running{% endif %}>
+    {% if job.running %}
+    <div class="ai-advice-busy">
+      <span class="ai-spinner" aria-hidden="true"></span>
+      <span><strong>Bezig</strong> <span class="muted" data-embed-text>{{ job.step }}{% if job.total %} ({{ job.done }} van {{ job.total }}){% endif %}</span></span>
+      <form method="post" action="{{ url_for('ai.embedding_stop') }}"><button class="button button-secondary" type="submit">Stoppen</button></form>
+    </div>
+    {% else %}
+    {% if job.error %}<p class="panel-message" role="alert">{{ job.error }}</p>{% elif job.step == "Klaar" %}<p class="wizard-check is-ok">Klaar.</p>{% endif %}
+    <form method="post" action="{{ url_for('ai.embedding_start') }}">
+      <button class="button{% if embed.updated %} button-secondary{% endif %}" type="submit" {% if not embed.has_model %}disabled{% endif %}>{% if embed.updated %}Nu bijwerken{% else %}Alles ophalen en embedden{% endif %}</button>
+    </form>
+    {% endif %}
+  </div>
 </section>
 
 {# F13: Claude via the API; F22: only for the allowed Portflow user #}

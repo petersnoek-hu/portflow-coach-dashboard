@@ -28,9 +28,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
-from markupsafe import Markup, escape
+from markupsafe import Markup
 
-from . import db, paths, reset
+from . import db, markdown_text, paths, reset
 from .version import VERSION
 
 REPOSITORY = "petersnoek-hu/portflow-coach-dashboard"
@@ -112,55 +112,8 @@ def commit_rows(data: list, installed: str = "") -> list[dict]:
 
 
 def notes_html(text: str) -> Markup:
-    """R6: the release note (Markdown from GitHub) as simple, escaped HTML: headings, lists, bold,
-    *italic*, `code` and fenced code blocks (for example an install line in a list item)."""
-    def inline(line: str) -> str:
-        html = str(escape(line))
-        html = re.sub(r"`([^`]+)`", r"<code>\1</code>", html)
-        html = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", html)
-        return re.sub(r"\*([^*\s][^*]*)\*", r"<em>\1</em>", html)
-
-    parts, items, paragraph, code = [], [], [], None
-
-    def flush():
-        if items:
-            parts.append("<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>")
-            items.clear()
-        if paragraph:
-            parts.append("<p>" + " ".join(paragraph) + "</p>")
-            paragraph.clear()
-
-    for raw in text.replace("\r\n", "\n").split("\n"):
-        line = raw.strip()
-        if line.startswith("```"):
-            if code is None:          # opening fence: the block belongs after what came before
-                flush()
-                code = []
-            else:
-                parts.append("<pre><code>" + str(escape("\n".join(code))) + "</code></pre>")
-                code = None
-        elif code is not None:
-            code.append(line)
-        elif not line:
-            flush()
-        elif line.startswith("#"):
-            flush()
-            parts.append(f"<h3>{inline(line.lstrip('#').strip())}</h3>")
-        elif line[:2] in ("- ", "* "):
-            if paragraph:
-                flush()
-            items.append(inline(line[2:]))
-        else:
-            if items and raw[:1] in (" ", "\t"):   # an indented line continues the list item
-                items[-1] += " " + inline(line)
-                continue
-            if items:
-                flush()
-            paragraph.append(inline(line))
-    if code is not None:
-        parts.append("<pre><code>" + str(escape("\n".join(code))) + "</code></pre>")
-    flush()
-    return Markup("\n".join(parts))
+    """R6: the release note (Markdown from GitHub) as simple, escaped HTML (see markdown_text)."""
+    return markdown_text.to_html(text)
 
 
 def _get(url: str, timeout: float = TIMEOUT_S) -> bytes:

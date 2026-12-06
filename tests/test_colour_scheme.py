@@ -57,7 +57,7 @@ class TestScheme(StudentPageCase):   # F1-F3
         self.add("PL", "assessed", "2026-10-01", None, rid=1)
         self.add("PL", "assessed", "2026-11-20", "3", rid=2)
         self.scheme("hcai")
-        for path in ("/", "/studenten/1", "/evaluaties"):
+        for path in ("/", "/studenten/1"):   # spec 057, F6: no table on Evaluaties any more
             html = self.html(path)
             self.assertIn('class="moment moment-pm1">–</span><span class="moment moment-pm2">3</span>'
                           '<span class="moment moment-empty"></span>', html, path)

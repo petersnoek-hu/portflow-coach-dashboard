@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{# Overzicht: lege staat (spec 004), verkorte studententabel (spec 001, F1). #}
+{# Overzicht: lege staat (spec 004), studententabel (spec 001, F1), beeswarm eronder (spec 056). #}
 {% block content %}
 {% set toolbar_action = {"href": url_for('pages.add_students'), "label": "+ Student toevoegen"} %}{# spec 002, F8 #}
 {% if message %}<div class="alert-success" role="status">{{ message }}</div>{% endif %}
@@ -20,5 +20,6 @@
 {% include "_empty_students.html" %}
 {% else %}
 {% include "_student_table.html" %}
+{% include "_swarm.html" %}{# spec 056 #}
 {% endif %}
 {% endblock %}

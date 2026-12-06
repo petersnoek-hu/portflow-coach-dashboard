@@ -51,7 +51,7 @@ class CustomInEditCase(unittest.TestCase):
         html = self.client.get("/studenten/1/bewerken").get_data(as_text=True)
         self.assertIn("<legend>Eigen kolommen</legend>", html)
         self.assertLess(html.index("Aanwezigheid"), html.index("Werkplek"))
-        self.assertLess(html.index("Eigen kolommen"), html.index("Notities"))
+        self.assertLess(html.index("Eigen kolommen"), html.index('name="notes"'))   # spec 058: "Notities" is in the menu too
         self.assertIn(f'name="kolom-{self.pct}" value="75"', html)
         self.assertIn(f'<option value="{self.thuis}" >Thuis · Werkt thuis</option>', html)
 

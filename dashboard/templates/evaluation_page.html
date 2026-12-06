@@ -1,167 +1,137 @@
 {% extends "base.html" %}
-{# Spec 039: one review request with everything needed to assess it (in Portflow). #}
+{# Spec 039, reorganised by spec 055: the head with previous / next, then on the left (70%) tabs with the
+   student's explanation, the AI advice and the mentioned evidence; on the right (30%) the own assessment. #}
 {% from "_conversation.html" import general_comments %}
+{% from "_similar.html" import similar_block, themes_block %}
 {% macro level_text(value) %}{% if value is none %}–{% else %}{{ value }}{% endif %}{% endmacro %}
-{% macro lef_block(label, level, text) %}
-  <details class="lef-level">
-    <summary>{{ label }}: niveau {{ level }} · {{ text.title }}</summary>
-    <div class="lef-text">{{ text.html|safe }}</div>
-  </details>
-{% endmacro %}
 {% block content %}
 {% if not data %}
 <section class="card"><p>Dit evaluatieverzoek bestaat niet (meer). <a href="{{ url_for('pages.evaluations') }}">Naar Evaluaties</a></p></section>
 {% else %}
 {% set r = data.request %}
 
-{# F1, F13: the request, with previous / next in Te beoordelen #}
-<section class="card evaluation-head" aria-labelledby="evaluation-title" data-refresh-scope>{# spec 041, F3 #}
-  <div class="evaluation-head-main">
-    <span class="avatar">{{ r.student|initials }}</span>
-    <div>
-      <h2 id="evaluation-title">{{ r.title }}</h2>
-      <p class="muted" data-live="eval-status">
-        {% if r.student_id %}<a href="{{ url_for('pages.student_page', student_id=r.student_id, van='evaluations') }}">{{ r.student }}</a>{% else %}{{ r.student }}{% endif %}
-        {% if r.submitted %} · ingediend {{ r.submitted }}{% endif %}
-        {% if r.open and r.waiting %} · wacht {{ r.waiting }}{% endif %}
-        {% if r.to_me %} · <span class="role-label">aan jou</span>{% endif %}
-        {% if not r.open %} · beoordeeld{% endif %}
-      </p>
-      <p class="evaluation-skills" data-live="eval-skills">
-        {% if data.full_assessment %}<span class="mark-assessment">Assessment ingeleverd</span>
-        {% elif data.codes %}{% for code in data.codes %}<span class="skill-code" title="{{ skill_names[code] }}">{{ code }}</span>{% endfor %}
-        {% elif data.no_skills %}<span class="no-skills" title="{{ data.no_skills[1] }}">{{ data.no_skills[0] }}</span>{# spec 041, F10 #}{% endif %}
-      </p>
-    </div>
-  </div>
-  <div class="live" data-live="eval-nav">
-  {% if data.queue_position %}
-  <nav class="evaluation-nav" aria-label="Te beoordelen">
-    {% if data.previous %}<a class="button button-secondary" href="{{ url_for('pages.evaluation_page', request_id=data.previous) }}">← Vorige</a>{% else %}<span class="button button-secondary is-disabled" aria-disabled="true">← Vorige</span>{% endif %}
-    <span class="muted">{{ data.queue_position[0] }} van {{ data.queue_position[1] }}</span>
-    {% if data.next %}<a class="button button-secondary" href="{{ url_for('pages.evaluation_page', request_id=data.next) }}">Volgende →</a>{% else %}<span class="button button-secondary is-disabled" aria-disabled="true">Volgende →</span>{% endif %}
-  </nav>
-  {% endif %}
-  </div>
-</section>
+{# Spec 055, F1: no card with the request on top; the breadcrumb names the student and the title. #}
 
 {% if not r.student_id %}
 <section class="card"><p class="muted">Deze student staat niet in het dashboard. Voeg hem toe bij Beheer › Studenten en klik op Verversen om zijn voortgang en bewijsstukken te zien.</p></section>
+{% else %}{# Fetches the evidence in the background, for the AI advice (spec 040); not shown here (spec 055, F10). #}
+<div id="evidence-block" data-fetch="{{ url_for('pages.fetch_evidence', student_id=student_id) }}" data-silent hidden></div>
 {% endif %}
 
-{% if row %}
-{# F2, F3: the progress row and the evaluations per week, as on the student page #}
-<section class="card timeline-card evaluation-progress" aria-labelledby="evaluation-progress-title">
-  <div class="timeline-head">
-    <div>
-      <h2 id="evaluation-progress-title">Stand van zaken</h2>
-      <p class="muted">{{ period }}{% if not period_saved %} (het lopende semester){% endif %}</p>
+{# Spec 041, F3; spec 039, F14: Verversen fetches this student (first) #}
+<div class="evaluation-work" data-refresh-scope{% if student_id %} data-refresh-student="{{ student_id }}"{% endif %}>
+{# Spec 055, F2-F4a: the left part with tabs #}
+<section class="card evaluation-left" data-eval-tabs aria-label="Uitleg, AI-overzicht en bewijsstukken">
+  <div class="eval-tabs" role="tablist">
+    <button type="button" class="eval-tab is-active" role="tab" aria-selected="true" data-tab="uitleg">Uitleg</button>
+    {% if data.skills %}<button type="button" class="eval-tab" role="tab" aria-selected="false" data-tab="ai-advies">AI-overzicht</button>{% endif %}
+    {% if similar and data.skills %}<button type="button" class="eval-tab" role="tab" aria-selected="false" data-tab="vergelijkbaar">Vergelijkbaar</button>{% endif %}{# spec 060 #}
+    {% if mention_tabs %}<span class="eval-tab-sep" aria-hidden="true"></span>
+    {% for m in mention_tabs %}<button type="button" class="eval-tab eval-tab-evidence" role="tab" aria-selected="false"
+      data-tab="bewijsstuk-{{ m.id }}" data-src="{{ m.href }}" title="{{ m.label }}">{{ m.label }}</button>{% endfor %}{% endif %}
+  </div>
+
+  {# F3: the explanation of the student #}
+  <div class="eval-tab-panel" data-tab-panel="uitleg" role="tabpanel">
+    <div class="evaluation-self" data-live="eval-note">
+      <h2>Toelichting van de student</h2>
+      {% if not r.note_known %}<p class="muted">De toelichting is alleen zichtbaar voor de beoordelaar.</p>
+      {% elif not r.note_fetched %}<p class="muted">Klik op Verversen om de toelichting op te halen.</p>
+      {% elif r.note %}<div class="evidence-text evaluation-note">{{ r.note|safe }}</div>
+      {% else %}<p class="muted">De student heeft geen toelichting geschreven.</p>{% endif %}
+      {% if r.general %}{# spec 037, F9 #}
+      <h3 class="evaluation-general-title">Algemene toelichting bij de evaluatie</h3>
+      {{ general_comments(r.general) }}
+      {% endif %}
     </div>
+    {% for s in data.skills %}
+    <div class="evaluation-self-skill cat-line-{{ s.category }}" id="vaardigheid-{{ s.code }}" data-live="eval-self-{{ s.code }}">
+      <h3><span class="skill-code">{{ s.code }}</span> {{ s.name }}
+        <span class="muted">· vraagt {{ level_text(s.claimed) }}{% if s.self_date %} · {{ s.self_date }}{% endif %}</span></h3>
+      {% if s.self_text %}<div class="evidence-text evaluation-self-text">{{ s.self_text|safe }}</div>
+      {% else %}<p class="muted">Geen tekst bij de zelfevaluatie.</p>{% endif %}
+    </div>
+    {% endfor %}
   </div>
-  {% set requested = data.codes %}{% include "_compact_table.html" %}
-  {% include "_student_weeks.html" %}
-</section>
-{% endif %}
 
-{# F5, F6: the note of the student #}
-<section class="card evaluation-self" aria-labelledby="evaluation-note-title" data-live="eval-note">
-  <h2 id="evaluation-note-title">Toelichting van de student</h2>
-  {% if not r.note_known %}<p class="muted">De toelichting is alleen zichtbaar voor de beoordelaar.</p>
-  {% elif not r.note_fetched %}<p class="muted">Klik op Verversen om de toelichting op te halen.</p>
-  {% elif r.note %}<div class="evidence-text evaluation-note">{{ r.note|safe }}</div>
-  {% else %}<p class="muted">De student heeft geen toelichting geschreven.</p>{% endif %}
-  {% if r.general %}{# spec 037, F9: the general comments of the self-evaluation and assessments #}
-  <h3 class="evaluation-general-title">Algemene toelichting bij de evaluatie</h3>
-  {{ general_comments(r.general) }}
+  {# F4a: the AI advice as it is (spec 040), with its own "Jouw oordeel" #}
+  {% if data.skills %}
+  <div class="eval-tab-panel" data-tab-panel="ai-advies" role="tabpanel" hidden>{% include "_ai_advice.html" %}</div>
   {% endif %}
-</section>
 
-{# F4, F5, F8, F10-F12: per requested skill #}
-{% for s in data.skills %}
-<section class="card evaluation-skill-card" id="vaardigheid-{{ s.code }}" aria-labelledby="skill-{{ s.code }}-title">
-  <div class="evaluation-skill-head cat-line-{{ s.category }}">
-    <h2 id="skill-{{ s.code }}-title"><span class="skill-code">{{ s.code }}</span> {{ s.name }}</h2>
-    <dl class="evaluation-levels" data-live="eval-levels-{{ s.code }}">
-      <div><dt>Beoordeelt</dt><dd>{{ s.assessor }}</dd></div>
-      <div><dt>Student vraagt</dt><dd><strong>{{ level_text(s.claimed) }}</strong></dd></div>
-    </dl>
-  </div>
-
-  <div class="live" data-live="eval-self-{{ s.code }}">
-  <h3>Zelfevaluatie{% if s.self_date %} <span class="muted">· {{ s.self_date }}</span>{% endif %}</h3>
-  {% if s.self_text %}<div class="evidence-text evaluation-self-text">{{ s.self_text|safe }}</div>
-  {% else %}<p class="muted">Geen tekst bij de zelfevaluatie.</p>{% endif %}
-  {% for e in s.assessed_here %}
-  <div class="feedback-message feedback-msg-reply">
-    <p class="feedback-meta"><strong>{{ e.author }}</strong> · {{ e.role }}{% if e.level %} · niveau {{ e.level }}{% endif %} · {{ e.date }}</p>
-    {% if e.text %}<div class="evidence-text">{{ e.text|safe }}</div>{% endif %}
+  {# F4: the mentioned evidence, fetched the first time its tab opens #}
+  {% for m in mention_tabs %}
+  <div class="eval-tab-panel eval-evidence-panel" data-tab-panel="bewijsstuk-{{ m.id }}" role="tabpanel" hidden>
+    <p class="muted">Laden…</p>
   </div>
   {% endfor %}
-  </div>
 
-  {# F10 #}
-  {% if s.lef_claimed or s.lef_current %}
-  <h3>LEF</h3>
-  {% if s.lef_claimed %}{{ lef_block("Gevraagd", s.claimed, s.lef_claimed) }}{% endif %}
-  {% if s.lef_current %}{{ lef_block("Behaald", s.current, s.lef_current) }}{% endif %}
-  {% endif %}
-
-  {# F11 #}
-  <div class="live" data-live="eval-earlier-{{ s.code }}">
-  <h3>Eerdere evaluaties{% if s.earlier %} <span class="muted">· {{ s.earlier|length }}</span>{% endif %}</h3>
-  {% if s.earlier %}
-  <details class="evaluation-earlier"{% if s.earlier|length <= 2 %} open{% endif %}>
-    <summary>{% if s.earlier|length <= 2 %}Verbergen{% else %}Toon {{ s.earlier|length }} eerdere evaluaties{% endif %}</summary>
-    {% for e in s.earlier %}
-    <div class="feedback-message feedback-msg-reply">
-      <p class="feedback-meta"><strong>{{ e.author }}</strong> · {{ e.role }} · niveau {{ e.level }} · {{ e.date }}{% if e.title %} · {{ e.title }}{% endif %}</p>
-      {% if e.text %}<div class="evidence-text">{{ e.text|safe }}</div>{% else %}<p class="muted feedback-text">(geen tekst)</p>{% endif %}
+  {# Spec 060: similar earlier evaluations (F3, F4, F10) and themes (F8) per skill, in their own tab
+     since spec 055 moved the evidence list off this page (so no "lijkt op" per evidence, F7, here). #}
+  {% if similar and data.skills %}
+  <div class="eval-tab-panel" data-tab-panel="vergelijkbaar" role="tabpanel" hidden>
+    {% for s in data.skills %}
+    <div class="evaluation-similar-skill cat-line-{{ s.category }}">
+      <h3><span class="skill-code">{{ s.code }}</span> {{ s.name }}</h3>
+      {{ similar_block(s.code, similar, similar_busy) }}
+      {{ themes_block(s.code, similar) }}
     </div>
     {% endfor %}
-  </details>
-  {% else %}<p class="muted">Nog geen eerdere evaluaties van deze vaardigheid.</p>{% endif %}
   </div>
-
-  {# F8 #}
-  <h3>Bewijsstukken <span class="muted">· {{ s.evidence|length }} in deze semesterperiode</span></h3>
-  {% if s.evidence %}
-  <ul class="evaluation-evidence">
-    {% for e in s.evidence %}
-    <li>
-      <a href="{{ url_for('pages.evidence_panel', student_id=r.student_id, ids=e.id) }}" data-feedback data-panel-title="Bewijsstuk">
-        <i class="timeline-swatch evidence-{{ e.raw_kind or 'mixed' }}" aria-hidden="true"></i>{{ e.name }}</a>
-      <span class="muted">{{ e.kind }}{% if e.collections %} · {{ e.collections }}{% endif %} · {{ e.created }}{% if e.updated %} (bijgewerkt {{ e.updated }}){% endif %}</span>
-      {% if e.mentioned %}<span class="mark-label mark-mentioned">genoemd in zelfevaluatie</span>{% endif %}
-      {% if e.new %}<span class="mark-label mark-new" title="Toegevoegd of bijgewerkt na de vorige beoordeling ({{ s.last_assessed }})">nieuw sinds vorige beoordeling</span>{% endif %}
-      {% if e.requests %}<span class="muted evaluation-evidence-feedback">{{ e.requests }} feedbackvra{{ "ag" if e.requests == 1 else "gen" }}, {{ e.replies }} reactie{{ "s" if e.replies != 1 }}</span>{% endif %}
-      {% if e.remarks %}<span class="muted evaluation-evidence-feedback">{{ e.remarks }} opmerking{{ "en" if e.remarks != 1 }}</span>{% endif %}{# spec 043, F4 #}
-    </li>
-    {% endfor %}
-  </ul>
-  {% elif evidence_fetched %}<p class="muted">Geen bewijsstukken bij deze vaardigheid in deze semesterperiode.</p>
-  {% else %}<p class="muted" data-evidence-pending>De bewijsstukken worden opgehaald…</p>{% endif %}
-
-  {# F12 #}
-  <h3>Feedback <span class="muted">· {{ s.request_count }} feedbackvra{{ "ag" if s.request_count == 1 else "gen" }} · {{ s.remark_count }} opmerking{{ "en" if s.remark_count != 1 }}</span></h3>{# spec 043, F4 #}
-  {% if s.threads %}
-  <ul class="evaluation-threads">
-    {% for t in s.threads %}
-    <li><a href="{{ url_for('pages.feedback_panel', student_id=r.student_id, vragen=t.id) }}" data-feedback>{{ t.evidence }}</a>
-      <span class="muted">{% if t.is_request %}{{ t.author }} · {{ t.date }} · {% if t.replies %}{{ t.replies }} reactie{{ "s" if t.replies != 1 }} ({{ t.roles|join(", ") }}){% else %}nog geen reactie{% endif %}
-        {% else %}opmerking van {{ t.author }} ({{ t.role }}) · {{ t.date }}{% if t.replies %} · {{ t.replies }} reactie{{ "s" if t.replies != 1 }}{% endif %}{% endif %}</span></li>
-    {% endfor %}
-  </ul>
-  {% else %}<p class="muted">Geen feedbackvragen of opmerkingen op deze bewijsstukken in deze semesterperiode.</p>{% endif %}
+  {% endif %}
 </section>
-{% endfor %}
 
-{% if row %}
-{# F7: the evidence timeline, only the requested skills #}
-<section class="card timeline-card" aria-label="Bewijsstukken per vaardigheid">
-  {% include "_evidence_timeline.html" %}
-</section>
-{% endif %}
-
-{% if data.skills %}{% include "_ai_advice.html" %}{% endif %}{# spec 040 #}
+{# F5-F9, F11: the own assessment (spec 055: no general comment) #}
+<aside class="card evaluation-right" aria-labelledby="assessment-title">
+  {% if data.editable %}
+  <form method="post" action="{{ url_for('pages.save_review_draft', request_id=r.id) }}" data-review-draft>
+    <h2 id="assessment-title">Jouw beoordeling</h2>
+    <p class="muted assessment-hint">Een concept op deze laptop; er gaat niets naar Portflow. Kopieer je tekst naar Portflow.</p>
+    {% if not data.skills and data.no_skills %}<p class="muted" title="{{ data.no_skills[1] }}">{{ data.no_skills[0] }}</p>{# spec 041, F10 #}{% endif %}
+    {% for s in data.skills %}
+    {% set own = data.draft.get(s.code) or {} %}
+    <fieldset class="assessment-skill cat-line-{{ s.category }}">
+      <legend><span class="skill-code">{{ s.code }}</span> {{ s.name }}</legend>
+      <p class="muted assessment-meta">{{ s.assessor }} beoordeelt · student vraagt {{ level_text(s.claimed) }}</p>
+      {# F5: the levels below each other as "N · title"; the chosen one also shows its LEF text,
+         literally from docs/vaardigheden-niveaus-LEF.md #}
+      <div class="level-list" role="radiogroup" aria-label="Niveau {{ s.code }}">
+        {% for level in range(5) %}{% set t = s.lef_levels.get(level) %}
+        <label class="level-row">
+          <input type="radio" name="niveau-{{ s.code }}" value="{{ level }}"{% if own.level == level %} checked{% endif %}>
+          <span class="level-row-head"><strong>{{ level }}</strong> · {% if level == 0 %}Startniveau{% elif t %}{{ t.title }}{% else %}niveau {{ level }}{% endif %}</span>
+          <span class="level-row-desc">{% if level == 0 %}<span class="muted">Hier hoort geen LEF-tekst bij.</span>{% elif t %}<span class="lef-text">{{ t.html|safe }}</span>{% else %}<span class="muted">Geen LEF-tekst gevonden.</span>{% endif %}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <label class="assessment-text-label" for="tekst-{{ s.code }}">Toelichting {{ s.code }}</label>
+      <textarea id="tekst-{{ s.code }}" name="tekst-{{ s.code }}" rows="5">{{ own.text or "" }}</textarea>
+      <div class="assessment-copy"><button type="button" class="button button-secondary" data-copy-field="tekst-{{ s.code }}">Kopiëren</button>
+        <span class="muted" data-copy-done hidden>Gekopieerd</span></div>
+    </fieldset>
+    {% endfor %}
+    <div class="assessment-save">
+      <button class="button button-secondary" type="submit" data-draft-button>Concept bewaren</button>
+      <span class="muted" data-draft-status role="status">{% if saved %}Concept bewaard{% endif %}</span>
+    </div>
+  </form>
+  {% else %}
+  <h2 id="assessment-title">Beoordeling</h2>
+  <p class="muted assessment-hint">{% if r.open %}Dit verzoek staat bij een collega; je kunt het hier niet invullen.{% else %}Dit verzoek is al beoordeeld.{% endif %}</p>
+  {% for s in data.skills %}
+  <section class="assessment-skill cat-line-{{ s.category }}">
+    <h3><span class="skill-code">{{ s.code }}</span> {{ s.name }}</h3>
+    <p class="muted assessment-meta">{{ s.assessor }} beoordeelt · student vraagt {{ level_text(s.claimed) }}</p>
+    {% for e in s.assessed_here %}
+    <div class="feedback-message feedback-msg-reply">
+      <p class="feedback-meta"><strong>{{ e.author }}</strong> · {{ e.role }}{% if e.level %} · niveau {{ e.level }}{% endif %} · {{ e.date }}</p>
+      {% if e.text %}<div class="evidence-text">{{ e.text|safe }}</div>{% endif %}
+    </div>
+    {% else %}<p class="muted">Nog niet beoordeeld.</p>{% endfor %}
+  </section>
+  {% endfor %}
+  {% endif %}
+</aside>
+</div>
 {% endif %}
 {% endblock %}

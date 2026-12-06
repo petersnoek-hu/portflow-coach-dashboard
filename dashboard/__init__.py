@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 
 from flask import Flask, abort, request
 
-from . import ai_advice, ai_routes, browsers, db, evidence_files, excel_routes, export_routes, ollama, hide_names, paths, portflow_routes, routes, update_routes, updates
+from . import ai_advice, ai_routes, browsers, db, embeddings, evidence_files, excel_routes, export_routes, ollama, hide_names, paths, portflow_routes, routes, update_routes, updates
 from .portflow_connection import PortflowConnection
 from .portflow_fetch import Fetcher
 from .portflow_token import TokenStore
@@ -52,6 +52,9 @@ def create_app(
     app.extensions["exports"] = Exports(app.config["DATABASE"], app.extensions["portflow"])
     app.extensions["ai_jobs"] = ai_advice.Jobs(app.config["DATABASE"], lambda: app.extensions["portflow"].token)
     app.extensions["ollama_pull"] = ollama.Pull()
+    # Spec 060: embeddings of own assessments; after every refresh round the new ones (F2).
+    app.extensions["embeddings"] = embeddings.Indexer(app.config["DATABASE"], lambda: app.extensions["portflow"].token)
+    app.extensions["fetcher"].after_round = lambda: app.extensions["embeddings"].start(quiet=True)
     hide_names.init_app(app, db.get_db)       # spec 033
     app.extensions["updater"] = updates.Updater(app.config["DATABASE"])
 

@@ -146,14 +146,43 @@ def version(url: str) -> str:
     return str(_json(url, "/api/version").get("version") or "onbekend")
 
 
+# Spec 060, F11: names and families by which an embedding model is known when Ollama does not tell.
+EMBEDDING_NAMES = ("embed", "bge-", "minilm", "e5-", "gte-", "paraphrase-")
+EMBEDDING_FAMILIES = {"bert", "nomic-bert", "xlm-roberta", "roberta"}
+
+
+def _tags(url: str) -> list[dict]:
+    return [m for m in _json(url, "/api/tags").get("models") or [] if m.get("name")]
+
+
+def is_embedding(url: str, name: str, families: list | None = None) -> bool:
+    """Spec 060, F11: an embedding model makes vectors and cannot write an advice. Ollama says so in its
+    capabilities ('embedding' without 'completion'); older versions do not, then the name and family decide."""
+    found = capabilities(url, name)
+    if found:
+        return "embedding" in found and "completion" not in found
+    base = name.lower().split("/")[-1]
+    return any(part in base for part in EMBEDDING_NAMES) or bool(EMBEDDING_FAMILIES & set(families or []))
+
+
 def models(url: str) -> list[dict]:
-    """Step 3, F11: the installed models: name and size in GB."""
-    return [{"name": m.get("name", ""), "size_gb": round((m.get("size") or 0) / 1e9, 1)}
-            for m in _json(url, "/api/tags").get("models") or [] if m.get("name")]
+    """Step 3, F11: the installed models: name, size in GB and whether it is an embedding model (spec 060, F11)."""
+    return [{"name": m["name"], "size_gb": round((m.get("size") or 0) / 1e9, 1),
+             "embedding": is_embedding(url, m["name"], (m.get("details") or {}).get("families"))}
+            for m in _tags(url)]
+
+
+def language_models(found: list[dict]) -> list[dict]:
+    """Spec 060, F11: the models that can write an advice."""
+    return [m for m in found if not m.get("embedding")]
+
+
+def embedding_models(found: list[dict]) -> list[dict]:
+    return [m for m in found if m.get("embedding")]
 
 
 def has_model(url: str, model: str) -> bool:
-    names = {m["name"] for m in models(url)}
+    names = {m["name"] for m in _tags(url)}
     return model in names or (":" not in model and f"{model}:latest" in names)
 
 
@@ -214,6 +243,21 @@ class Pull:
     def status(self) -> dict:
         with self.lock:
             return dict(self.state)
+
+
+# Embeddings (spec 060) -------------------------------------------------------------------------
+
+def embed(url: str, model: str, texts: list[str], *, num_thread: int | None = None, timeout: float = 600) -> list[list[float]]:
+    """Spec 060: one vector per text, from an embedding model in Ollama (/api/embed). Raises OllamaError."""
+    if not texts:
+        return []
+    body = {"model": model, "input": list(texts), "truncate": True}
+    if num_thread:
+        body["options"] = {"num_thread": num_thread}
+    vectors = _json(url, "/api/embed", body, timeout=timeout).get("embeddings")
+    if not isinstance(vectors, list) or len(vectors) != len(texts):
+        raise OllamaError("Het embeddingmodel gaf een onverwacht antwoord.")
+    return vectors
 
 
 # Asking the model ----------------------------------------------------------------------------

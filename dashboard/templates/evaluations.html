@@ -1,87 +1,41 @@
 {% extends "base.html" %}
-{# Spec 029: the timeline of evaluations, per week of the semester period. #}
-{% from "_level_cell.html" import level_cell with context %}
+{# Spec 057, F6: only what the user has to assess: my workload and Te beoordelen door mij (spec 030). #}
 {% macro short(d) %}{{ d.day }}/{{ d.month }}{% endmacro %}
 {% block content %}
-<section class="card timeline-card" aria-labelledby="timeline-title">
-  <div class="timeline-head">
-    <div>
-      <h2 id="timeline-title">Voortgang</h2>
-      <p class="muted">
-        {{ period }}{% if not period_saved %} (het lopende semester){% endif %},
-        <a href="{{ url_for('pages.settings') }}#semesterperiode">semesterperiode aanpassen</a>
-      </p>
-    </div>
-    <form method="get" class="timeline-who" id="timeline-who">{# F2: the same choice as on Overzicht, remembered on its own #}
-      <label class="select">
-        <span class="visually-hidden">Wie</span>
-        <select name="wie">
-          {% for value, label in who_options %}<option value="{{ value }}" {% if who == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-      </label>
-      <button class="button button-secondary" type="submit" data-js-hide>Toon</button>
-    </form>
-  </div>
-
-  {# F7-F11: the compact progress table of the same students, read only. #}
-  {% if blocks %}
-  {% include "_compact_table.html" %}
-  <p class="compact-count muted">{{ student_count }} student{{ "en" if student_count != 1 }}</p>
-  {% else %}
-  <p class="timeline-empty">Geen studenten bij deze keuze.</p>
-  {% endif %}
-
-  <div class="live" data-live="week-chart">{# spec 041, F7 #}
-  <h3>Evaluaties per week</h3>
-  {% if not weeks|sum(attribute="all") %}
-  <p class="timeline-empty">Nog geen evaluaties in deze semesterperiode.</p>{# F5 #}
-  {% elif not scale.top %}
-  <p class="timeline-empty">Alle soorten staan uit. Zet een vinkje aan om evaluaties te zien.</p>{# spec 051, F3 #}
-  {% include "_week_legend.html" %}
-  {% else %}
-  <div class="timeline" style="--weeks: {{ weeks|length }}">
-    <div class="timeline-y" aria-hidden="true">
-      {% for t in scale.ticks %}<span style="bottom: {{ t.pct }}%">{{ t.value }}</span>{% endfor %}
-    </div>
-    <div class="timeline-body">
-      <div class="timeline-plot">
-        {% for t in scale.ticks %}<span class="timeline-grid" style="bottom: {{ t.pct }}%" aria-hidden="true"></span>{% endfor %}
-        <ol class="timeline-bars">
-          {% for w in weeks %}
-          {# spec 051, F2: only the kinds that are switched on #}
-          {% set parts = [] %}{% if "achieved" not in week_hidden %}{% set _ = parts.append(w.achieved ~ " behaald") %}{% endif %}{% if "pending_other" not in week_hidden %}{% set _ = parts.append(w.pending_other ~ " ingediend bij collega") %}{% endif %}{% if "pending" not in week_hidden %}{% set _ = parts.append(w.pending ~ " ingediend bij mij") %}{% endif %}
-          {% set tip %}W{{ w.number }}, {{ short(w.monday) }} – {{ short(w.sunday) }}: {{ parts|join(", ") }}{% endset %}
-          <li class="timeline-week"{% if w.total %} tabindex="0"{% endif %} aria-label="{{ tip }}">
-            {% if w.total %}
-            <div class="timeline-bar" style="height: {{ w.achieved_pct + w.pending_other_pct + w.pending_pct }}%">
-              <span class="timeline-total">{{ w.total }}</span>
-              {# spec 046, F6: sent to me (blue) on top, sent to a colleague (purple) below it #}
-              {% if w.pending %}<span class="timeline-pending" style="flex-grow: {{ w.pending }}"></span>{% endif %}
-              {% if w.pending_other %}<span class="timeline-pending-other" style="flex-grow: {{ w.pending_other }}"></span>{% endif %}
-              {% if w.achieved %}<span class="timeline-achieved" style="flex-grow: {{ w.achieved }}"></span>{% endif %}
-            </div>
-            <div class="timeline-tip" role="tooltip">{# F4 #}
-              <strong>W{{ w.number }}, {{ short(w.monday) }} – {{ short(w.sunday) }}</strong>
-              {% if "achieved" not in week_hidden %}<span><i class="timeline-swatch timeline-achieved"></i>{{ w.achieved }} behaald</span>{% endif %}
-              {% if "pending_other" not in week_hidden %}<span><i class="timeline-swatch timeline-pending-other"></i>{{ w.pending_other }} ingediend bij collega</span>{% endif %}
-              {% if "pending" not in week_hidden %}<span><i class="timeline-swatch timeline-pending"></i>{{ w.pending }} ingediend bij mij</span>{% endif %}
-            </div>
-            {% endif %}
-          </li>
-          {% endfor %}
-        </ol>
-      </div>
-      <ol class="timeline-labels" aria-hidden="true">
-        {% for w in weeks %}<li><span>W{{ w.number }}</span><span class="muted">{{ short(w.monday) }}</span></li>{% endfor %}
-      </ol>
-    </div>
-  </div>
-  {% include "_week_legend.html" %}
+<section class="card timeline-card" aria-labelledby="workload-title">
+  <div class="live" data-live="workload-chart">
+  <h2 id="workload-title">Mijn werkvoorraad</h2>
+  <p class="muted">{{ period }}{% if not period_saved %} (het lopende semester){% endif %}, <a href="{{ url_for('pages.settings') }}#semesterperiode">semesterperiode aanpassen</a></p>
+  {% if not fetched %}<p class="timeline-empty">Klik op Verversen om je evaluatieverzoeken op te halen.</p>
+  {% elif not workload.any %}<p class="timeline-empty">Nog geen evaluatieverzoeken aan jou in deze semesterperiode.</p>
+  {% else %}{% set c = workload %}
+  <svg class="workload" viewBox="0 0 {{ c.width }} {{ c.height }}" role="img" aria-label="Evaluatieverzoeken aan jou per week: binnen, nagekeken en open">
+    {% for w in c.weeks %}<line class="swarm-grid" x1="{{ w.x }}" x2="{{ w.x }}" y1="0" y2="{{ c.plot_height }}"></line>{% endfor %}
+    {% for t in c.ticks %}<line class="workload-tick" x1="0" x2="{{ c.width }}" y1="{{ t.y }}" y2="{{ t.y }}"></line>
+    <text class="workload-scale" x="-6" y="{{ t.y + 3 }}">{{ t.value }}</text>{% endfor %}
+    <polygon class="workload-in" points="{{ c.in_area }}"></polygon>
+    <polygon class="workload-assessed" points="{{ c.assessed_area }}"></polygon>
+    <line class="workload-zero" x1="0" x2="{{ c.width }}" y1="{{ c.zero }}" y2="{{ c.zero }}"></line>
+    <text class="workload-scale" x="-6" y="{{ c.zero + 3 }}">0</text>
+    {% if c.open_line %}<polyline class="workload-open" points="{{ c.open_line }}"></polyline>{% endif %}
+    {% for w in c.weeks %}
+    <text class="swarm-week" x="{{ w.x + 3 }}" y="{{ c.plot_height + 15 }}">W{{ w.number }}</text>
+    <text class="swarm-date" x="{{ w.x + 3 }}" y="{{ c.plot_height + 29 }}">{{ short(w.monday) }}</text>
+    {# F4: the numbers of the week #}
+    <rect class="workload-hover" x="{{ w.x }}" y="0" width="{{ w.width }}" height="{{ c.plot_height }}" tabindex="0">
+      <title>W{{ w.number }}, {{ short(w.monday) }} – {{ short(w.sunday) }}: {{ w["in"] }} binnen, {{ w.assessed }} nagekeken{% if w.open is not none %}, {{ w.open }} open{% endif %}</title></rect>
+    {% endfor %}
+  </svg>
+  <p class="timeline-legend swarm-legend">
+    <span class="legend-item"><i class="swarm-swatch workload-swatch-in"></i>binnen</span>
+    <span class="legend-item"><i class="swarm-swatch workload-swatch-assessed"></i>nagekeken</span>
+    <span class="legend-item"><i class="workload-swatch-open"></i>open</span>
+  </p>
   {% endif %}
   </div>
 </section>
 
-{% macro request_line(r, with=None) %}{# spec 030, F1, F4; spec 052, F4: also "bij …" #}
+{% macro request_line(r) %}{# spec 030, F1, F4 #}
       <span class="avatar avatar-small">{{ r.initials }}</span>
       <span class="to-review-main">
         <span class="to-review-student">{{ r.student }}</span>
@@ -93,12 +47,11 @@
         {% elif r.no_skills %}<span class="no-skills" title="{{ r.no_skills[1] }}">{{ r.no_skills[0] }}</span>{# spec 041, F10 #}
         {% else %}<span class="muted">–</span>{% endif %}
       </span>
-      {% if with %}<span class="to-review-with">{{ with }}</span>{% endif %}
       <span class="to-review-date">{% if r.submitted %}ingediend {{ r.submitted.day }}-{{ r.submitted.month }}-{{ r.submitted.year }}{% endif %}</span>
       <span class="to-review-waiting">{{ r.waiting }}</span>
 {% endmacro %}
 
-{# Spec 030: the open review requests sent to the user, oldest first. Spec 052, F1: "door mij". #}
+{# Spec 030: the open review requests sent to the user, oldest first. #}
 <section class="card to-review" aria-labelledby="to-review-title" data-live="to-review">
   <h2 id="to-review-title">Te beoordelen door mij{% if requests %} <span class="muted">· {{ requests|length }}</span>{% endif %}</h2>
   {% if requests %}
@@ -116,21 +69,4 @@
   {% endif %}
 </section>
 
-{# Spec 052: the open requests of the chosen students that lie with a colleague, oldest first. #}
-<section class="card to-review" aria-labelledby="colleague-title" data-live="to-review-colleague">{# F8 #}
-  <h2 id="colleague-title">Te beoordelen door collega{% if colleague_requests %} <span class="muted">· {{ colleague_requests|length }}</span>{% endif %}</h2>
-  {% if colleague_requests %}
-  <ul class="to-review-list">
-    {% for r in colleague_requests %}
-    <li>{% if r.id is not none %}<a class="to-review-item to-review-link to-review-with-grid" href="{{ url_for('pages.evaluation_page', request_id=r.id) }}">{# F6 #}
-      {{ request_line(r, r.with) }}
-    </a>{% else %}<div class="to-review-item to-review-with-grid">{{ request_line(r, r.with) }}</div>{% endif %}</li>
-    {% endfor %}
-  </ul>
-  {% elif fetched %}
-  <p class="muted">Er liggen geen evaluatieverzoeken van deze studenten bij een collega.</p>
-  {% else %}
-  <p class="muted">De evaluatieverzoeken die bij een collega liggen, verschijnen hier na "Verversen".</p>
-  {% endif %}
-</section>
 {% endblock %}

@@ -5,19 +5,21 @@ note), evaluations (self-evaluations and assessments with their texts), evidence
 evidence_comments. No Portflow calls here. Labels are Dutch: they are shown to the user.
 """
 
+import html
 import re
 import sqlite3
 from datetime import date
 
-from . import lef
+from . import lef, review_drafts
 from .evaluation_panel import _role, _staff, general_texts
 from .evidence import KINDS, _local_day, _nl, safe_html
 from .feedback import _remarks as feedback_remarks, _requests as feedback_requests
-from .requests_to_review import OPEN_STATUSES, open_requests, waiting_text
+from .requests_to_review import OPEN_STATUSES, waiting_text
 from .skills import CATEGORY, NAMES, PRODUCT_SKILLS, SKILLS
 
 _SPAN = re.compile(r"<span\b[^>]*>", re.IGNORECASE)
 _DATA_ID = re.compile(r'data-id="(\d+)"')
+_DATA_LABEL = re.compile(r'data-label="([^"]*)"')
 
 
 def mentioned_ids(text: str | None) -> set[int]:
@@ -29,6 +31,22 @@ def mentioned_ids(text: str | None) -> set[int]:
             if match:
                 ids.add(int(match.group(1)))
     return ids
+
+
+def mentions_in_order(texts: list[str | None]) -> list[tuple[int, str]]:
+    """Spec 055, F2: (id, label) of every evidence the texts mention, in the order of first mention."""
+    seen, result = set(), []
+    for text in texts:
+        for tag in _SPAN.findall(text or ""):
+            if 'data-mention-type="evidence"' not in tag:
+                continue
+            match = _DATA_ID.search(tag)
+            if not match or int(match.group(1)) in seen:
+                continue
+            seen.add(int(match.group(1)))
+            label = _DATA_LABEL.search(tag)
+            result.append((int(match.group(1)), html.unescape(label.group(1)) if label else "Bewijsstuk"))
+    return result
 
 
 def _day(value: str | None) -> date | None:
@@ -55,7 +73,7 @@ def student_of(conn: sqlite3.Connection, request_id: int) -> tuple[sqlite3.Row |
 
 
 def build(conn: sqlite3.Connection, request_id: int, today: date, start: date, end: date, mention=None) -> dict | None:
-    """F1-F13 without the shared parts (progress row, timelines): the request, its skills and per
+    """F1-F12 (spec 055: no previous / next) without the shared parts (progress row, timelines): the request, its skills and per
     skill the self-evaluation, LEF texts, earlier evaluations, evidence and feedback requests.
     mention: (evidence id, label) -> link address, for mentions in texts (F6). None: no such request."""
     received, student_id = student_of(conn, request_id)
@@ -96,29 +114,29 @@ def build(conn: sqlite3.Connection, request_id: int, today: date, start: date, e
         "general": texts["general"],                                          # spec 037, F9
     }
 
-    skills = [_skill(conn, student_id, code, rows, request_id, start, end, mentioned, mention) for code in codes] \
+    # Spec 061, F11: evidence tagged in the note or the student's general comments goes along for every skill
+    shared = mentions_in_order([note] + [g["raw"] for g in texts["general"] if g["self"]]) if student_id else []
+    skills = [_skill(conn, student_id, code, rows, request_id, start, end, mentioned, mention, shared) for code in codes] \
         if student_id else []
 
-    # F13: previous / next in Te beoordelen (oldest first)
-    queue = [r["id"] for r in open_requests(conn, today)]
-    previous = following = None
-    if request_id in queue:
-        i = queue.index(request_id)
-        previous = queue[i - 1] if i > 0 else None
-        following = queue[i + 1] if i + 1 < len(queue) else None
+    # Spec 055, F2: the evidence the student mentions, as tabs (note, general comments, then OC ... RE).
+    self_texts = [next((r["text"] for r in selfs if r["skill"] == code), None) for code in codes]
+    mentions = mentions_in_order([note] + [g["raw"] for g in texts["general"] if g["self"]] + self_texts) \
+        if student_id else []
+    # F8, F11: the own draft while the request is open to the user; otherwise what the assessors gave.
+    editable = request["to_me"] and request["open"]
+    draft = review_drafts.load(conn, request_id) if editable else {}
 
     no_skills = None
     if not codes and received is not None:   # spec 041, F10
         from .requests_to_review import NO_SKILLS, no_skills_reason
         no_skills = NO_SKILLS.get(no_skills_reason(conn, received["student_portflow_id"], received["created_at"]))
     return {"request": request, "skills": skills, "codes": codes, "full_assessment": bool(codes) and set(codes) >= set(SKILLS),
-            "no_skills": no_skills,
-            "previous": previous, "next": following, "queue_position": (queue.index(request_id) + 1, len(queue))
-            if request_id in queue else None}
+            "no_skills": no_skills, "mentions": mentions, "editable": editable, "draft": draft}
 
 
 def _skill(conn, student_id: int, code: str, rows: list[dict], request_id: int, start: date, end: date,
-           mentioned: set[int], mention) -> dict:
+           mentioned: set[int], mention, shared: list[tuple[int, str]] = ()) -> dict:
     staff = _staff(conn)
     own = [r for r in rows if r["skill"] == code]
     self_row = next((r for r in own if r["kind"] == "self"), None)
@@ -173,6 +191,25 @@ def _skill(conn, student_id: int, code: str, rows: list[dict], request_id: int, 
                         "roles": sorted({reply["role"] for reply in r["from_others"]})})
     threads.sort(key=lambda t: t["sort"], reverse=True)   # newest first
 
+    # Spec 061, F11: for the AI only the evidence the student tags (@) in the self-evaluation of this
+    # skill or in the general note and comments, with all feedback on it (whenever it was written).
+    tagged = {}
+    for evidence_id, label in mentions_in_order([self_row["text"] if self_row else None]) + list(shared):
+        if evidence_id in tagged:
+            continue
+        item = conn.execute("SELECT * FROM evidence_items WHERE student_id = ? AND evidence_id = ?",
+                            (student_id, evidence_id)).fetchone()
+        created = _local_day(item["created_at"]) if item else None
+        tagged[evidence_id] = {"id": evidence_id, "name": (item["name"] if item else "") or label or "Bewijsstuk",
+                               "kind": KINDS.get(item["kind"], item["kind"] or "onbekend") if item else "onbekend",
+                               "raw_kind": (item["kind"] or "") if item else "",
+                               "created": _nl(created) if created else "onbekend"}
+    tagged_threads = sorted(
+        ({"id": r["comment_id"], "is_request": r["kind"] == "feedback_request", "replies": len(r["from_others"]),
+          "sort": (r["created_at"], r["comment_id"])}
+         for r in feedback_requests(conn, student_id, None, None) + feedback_remarks(conn, student_id)
+         if r["evidence_id"] in tagged), key=lambda t: t["sort"], reverse=True)
+
     return {
         "code": code, "name": NAMES[code], "category": CATEGORY[code],
         "assessor": "gildemeester" if code in PRODUCT_SKILLS else "coach",
@@ -181,9 +218,13 @@ def _skill(conn, student_id: int, code: str, rows: list[dict], request_id: int, 
         "self_date": _nl(_day(self_row["date"])) if self_row else "",
         "assessed_here": [show(r) for r in assessed_here],
         "earlier": [show(r) for r in earlier],
+        # Spec 061, F9: for the AI only the earlier assessments of the current semester
+        "earlier_in_period": [show(r) for r in earlier if (d := _day(r["date"])) and start <= d <= end],
         "last_assessed": _nl(last_assessed) if last_assessed else "",
         "lef_claimed": lef.level_text(code, claimed),
         "lef_current": lef.level_text(code, current) if current != claimed else None,
+        "lef_levels": {level: lef.level_text(code, level) for level in range(1, 5)},   # spec 055, F5
+        "tagged_evidence": list(tagged.values()), "tagged_threads": tagged_threads,   # spec 061, F11
         "evidence": evidence, "threads": threads, "thread_ids": ",".join(str(t["id"]) for t in threads),
         "request_count": sum(1 for t in threads if t["is_request"]),
         "remark_count": sum(1 for t in threads if not t["is_request"]),

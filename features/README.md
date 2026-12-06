@@ -96,7 +96,7 @@ Wijkt de bouw af van de spec? Dan wordt eerst de spec aangepast.
 | 026 | [Eigen kolommen in Student bewerken](026-eigen-kolommen-bewerken/spec.md) | `klaar` |
 | 027 | [Beheerbalk met aantallen](027-beheerbalk/spec.md) | `klaar` |
 | 028 | [Filters inklappen](028-filters-inklappen/spec.md) | `klaar` |
-| 029 | [Tijdlijn van evaluaties en compacte voortgangstabel](029-tijdlijn-evaluaties/spec.md) | `klaar` |
+| 029 | [Tijdlijn van evaluaties en compacte voortgangstabel](029-tijdlijn-evaluaties/spec.md) | `klaar` (grafiek als beeswarm naar Overzicht, 056; tabel en keuze weg, 057 F6) |
 | 030 | [Te beoordelen](030-te-beoordelen/spec.md) | `klaar` |
 | 031 | [Gegevensbestand tonen en kiezen](031-gegevensbestand/spec.md) | `klaar` |
 | 032 | [Overzicht van één student](032-studentpagina/spec.md) | `klaar` |
@@ -106,7 +106,7 @@ Wijkt de bouw af van de spec? Dan wordt eerst de spec aangepast.
 | 036 | [Bewijsstuk lezen](036-bewijsstuk-lezen/spec.md) | `klaar` |
 | 037 | [Evaluaties lezen in een zijpaneel](037-evaluaties-lezen/spec.md) | `klaar` |
 | 038 | [Bestanden bekijken](038-bestanden-bekijken/spec.md) | `klaar` |
-| 039 | [Evaluatie voorbereiden](039-evaluatie-voorbereiden/spec.md) | `klaar` |
+| 039 | [Evaluatie voorbereiden](039-evaluatie-voorbereiden/spec.md) | `klaar` (indeling vervangen door 055) |
 | 040 | [AI-advies bij een evaluatie](040-ai-advies-niveau/spec.md) | `klaar` (Microsoft 365 Copilot vervallen; Claude niet met de echte API nagekeken) |
 | 041 | [Verversen haalt alleen de studenten van het scherm op](041-verversen-contextueel/spec.md) | `klaar` |
 | 042 | [Logboek van het AI-advies](042-ai-logboek/spec.md) | `klaar` |
@@ -119,9 +119,17 @@ Wijkt de bouw af van de spec? Dan wordt eerst de spec aangepast.
 | 049 | [Duaal als invulling](049-invulling-duaal/spec.md) | `klaar` (issue 8) |
 | 050 | [Instellingen opent meteen, ook als Ollama niet draait](050-instellingen-ai-apart-laden/spec.md) | `klaar` (op basis van pull request #2 van Morris) |
 | 051 | [Vinkjes in Evaluaties per week](051-weekgrafiek-vinkjes/spec.md) | `klaar` |
-| 052 | [Te beoordelen door collega](052-te-beoordelen-door-collega/spec.md) | `klaar` |
+| 052 | [Te beoordelen door collega](052-te-beoordelen-door-collega/spec.md) | `klaar` (vervallen 2026-12-06, zie 057 F6) |
 | 053 | [Instellingen ordenen: inklapbare secties](053-instellingen-ordenen/spec.md) | `klaar` |
 | 054 | [Volledige stand van één student exporteren](054-student-exporteren/spec.md) | `klaar` |
+| 055 | [Evaluatie invullen op de evaluatiepagina](055-evaluatie-invullen/spec.md) | `klaar` (tabbladen, vermeldingen, automatisch bewaren en Kopiëren niet met de hand in de browser geprobeerd) |
+| 056 | [Evaluaties per week als beeswarm (op Overzicht)](056-beeswarm-evaluaties/spec.md) | `klaar` (oplichten bij hover niet met de hand geprobeerd) |
+| 057 | [Werkvoorraad: binnen, nagekeken en open](057-werkvoorraad/spec.md) | `klaar` |
+| 058 | [Notities](058-notities/spec.md) | `in bouw` (gebouwd en getest; nog niet in de browser bekeken) |
+| 059 | [Opmaak in het AI-advies tonen](059-ai-opmaak/spec.md) | `klaar` (nog niet in de browser bekeken met een echt advies) |
+| 060 | [Vergelijkbare eerdere evaluaties (embeddings)](060-vergelijkbare-evaluaties/spec.md) | `in bouw` (gebouwd en getest met nepmodel; nog te proberen met bge-m3, echte gegevens en op een Mac) |
+| 061 | [AI-overzicht in plaats van niveau-advies](061-ai-overzicht/spec.md) | `in bouw` (gebouwd en getest; nog te proberen met een echt model) |
+| 062 | [Thema's beheren](062-themas-beheren/spec.md) | `in bouw` (gebouwd en getest met nepmodel; grens nog te proberen met echte gegevens) |
 
 ## Kandidaten
 

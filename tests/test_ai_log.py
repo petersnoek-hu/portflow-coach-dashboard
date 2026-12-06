@@ -5,7 +5,7 @@ from unittest import mock
 
 from dashboard import ai_advice, ai_log, db, ollama, reset
 from dashboard.version import VERSION
-from tests.test_ai_advice import ANSWER, JUDGMENT, FakeOllama, TestJobsAndPage
+from tests.test_ai_advice import ANSWER, FakeOllama, TestJobsAndPage
 
 
 class TestAiLog(TestJobsAndPage):
@@ -44,7 +44,7 @@ class TestAiLog(TestJobsAndPage):
 
     def test_advice_and_question_are_logged_without_names(self):   # F1, F6 acceptance
         with FakeOllama():
-            self.client.post("/evaluaties/70/advies", data=JUDGMENT)
+            self.client.post("/evaluaties/70/advies")
             self.wait(self.app.extensions["ai_jobs"])
             self.client.post("/evaluaties/70/advies/vraag", data={"vraag": "Waarom niet hoger voor Lotte Bakker?"})
             self.wait(self.app.extensions["ai_jobs"])
@@ -67,7 +67,7 @@ class TestAiLog(TestJobsAndPage):
         line = self.lines()[0]
         self.assertFalse(line["ok"])
         self.assertIn("mislukt bij het controleren van het antwoord", line["text"])
-        self.assertIn("geen bruikbaar advies", line["text"])
+        self.assertIn("geen bruikbaar overzicht", line["text"])
         with FakeOllama(delay=5):
             jobs = self.app.extensions["ai_jobs"]
             jobs.start(70)

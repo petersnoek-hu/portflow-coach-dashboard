@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{# Notities (spec 058): bovenaan een nieuwe notitie (F2); daaronder de notities over wat bij Over gekozen is (F4-F8). #}
+{% macro subject_options(selected, subjects) %}
+  <option value="">Kies een project of student…</option>
+  {% if subjects.projects %}
+  <optgroup label="Projecten">
+    {% for s in subjects.projects %}<option value="{{ s.key }}"{% if s.key == selected %} selected{% endif %}>{{ s.label }}</option>{% endfor %}
+  </optgroup>
+  {% endif %}
+  {% if subjects.students %}
+  <optgroup label="Studenten">
+    {% for s in subjects.students %}<option value="{{ s.key }}"{% if s.key == selected %} selected{% endif %}>{{ s.label }}</option>{% endfor %}
+  </optgroup>
+  {% endif %}
+{% endmacro %}
+{% block content %}
+<form method="post" action="{{ url_for('pages.notes') }}" class="card note-new">
+  <div class="note-new-head">
+    <h2><label for="note-text">Nieuwe notitie</label></h2>
+    <label class="note-subject">Over
+      <select name="over" id="note-subject" data-note-list="{{ url_for('pages.notes') }}">{{ subject_options(new_key, subjects) }}</select>
+    </label>
+  </div>
+  {% if error %}<p class="panel-message" role="alert">{{ error }}</p>{% endif %}
+  {% if not subjects.projects and not subjects.students %}<p class="muted note-hint">Bij Over staan alleen studenten waarvan jij de coach bent, en hun projecten. Die zijn er nog niet: zet jezelf als coach bij Studenten of in het Overzicht.</p>{% endif %}
+  <textarea id="note-text" name="tekst" rows="5" placeholder="Wat wil je onthouden? Markdown mag: **vet**, *cursief*, - opsomming.">{{ new_text }}</textarea>
+  <div class="actions">
+    <noscript><button class="button button-secondary" type="submit" formmethod="get" formnovalidate>Notities tonen</button></noscript>
+    <button class="button button-primary" type="submit">Opslaan</button>
+  </div>
+</form>
+
+<div id="note-list" class="note-list-area" aria-live="polite">
+{% include "_note_list.html" %}
+</div>
+{% endblock %}

@@ -11,9 +11,11 @@ from flask import Blueprint, abort, current_app, redirect, render_template, requ
 
 from . import (choices, columns as column_data, demo, guilds, overview as overview_data, portflow_link, projects, reset,
                requests_to_review, semesters as semester_data, staff, student_edit, student_intake, summary, timeline)
-from . import ai_routes, browsers, db, evidence, evidence_files, feedback, hide_names, paths
+from . import ai_routes, browsers, db, embeddings, evidence, evidence_files, feedback, hide_names, markdown_text, paths
+from . import notes as note_data
 from . import evaluation_panel as evaluation_panel_data
 from . import evaluation_page as evaluation_page_data
+from . import review_drafts, workload
 from .db import get_db
 from .portflow_fetch import S_REQUESTS_FETCHED, updated_text
 from .portflow_connection import initials
@@ -34,6 +36,9 @@ PAGES = [
      "show_add_student": True},
     {"endpoint": "evaluations", "path": "/evaluaties", "label": "Evaluaties", "icon": "clipboard",
      "title": "Evaluaties",
+     "placeholder": None},
+    {"endpoint": "notes", "path": "/notities", "label": "Notities", "icon": "pencil",   # spec 058, F1
+     "title": "Notities",
      "placeholder": None},
     {"endpoint": "squads", "path": "/projecten", "label": "Projecten", "icon": "folder",
      "title": "Projecten",
@@ -61,7 +66,7 @@ PAGES = [
      "placeholder": None},
 ]
 # Spec 002, F17: the management pages sit in one collapsible group "Beheer", in this order.
-MENU_ORDER = ["overview", "evaluations",
+MENU_ORDER = ["overview", "evaluations", "notes",   # spec 058, F1: after Evaluaties, not under Beheer
               "students", "semesters", "guilds", "guild_masters", "coaches", "squads", "columns",
               "choice_lists", "settings"]   # spec 018: no Beroepsrollen any more
 MANAGEMENT = {"students", "semesters", "guilds", "guild_masters", "coaches", "squads", "columns", "choice_lists"}
@@ -79,6 +84,12 @@ def initials_filter(name: str | None) -> str:
 def text_on_filter(background: str | None) -> str:
     """Spec 048, F4: white or dark text on a guild colour."""
     return guilds.text_color(background or "")
+
+
+@bp.app_template_filter("markdown")
+def markdown_filter(text: str | None):
+    """Spec 059 (AI) and 058 (notes): Markdown as safe HTML; a single newline stays a line break."""
+    return markdown_text.to_html(text, line_breaks=True, heading="h4")
 
 
 @bp.app_template_filter("nl_date")
@@ -122,7 +133,7 @@ def render_page(endpoint: str, **context):
                 "columns": "columns.html", "choice_lists": "choice_lists.html",
                 "students": "students.html",
                 "semesters": "semesters.html",
-                "squads": "projects.html", "evaluations": "evaluations.html"}.get(endpoint, "page.html")
+                "squads": "projects.html", "evaluations": "evaluations.html", "notes": "notes.html"}.get(endpoint, "page.html")
     return render_template(template, page=page, active=endpoint, **context)
 
 
@@ -205,8 +216,16 @@ def overview():
     added = request.args.get("toegevoegd", "")
     linked = request.args.get("gekoppeld", "")
     context = _table_context()  # spec 001, F1: the full progress table
+    conn = get_db()
+    start, end, period_saved = overview_data.semester_period(conn, date.today())
+    hidden = timeline.hidden_kinds(conn)   # spec 051
+    # the rows after the filters; a student in two groups (two guilds) counts once
+    rows = list({row["id"]: row for group in context["table"]["groups"] for row in group["rows"]}.values())
+    swarm = timeline.swarm(rows, start, end, hidden,   # spec 056: the students of the table, below it
+                           href=lambda request_id: url_for("pages.evaluation_page", request_id=request_id, van="overview"))
     return render_page(
-        "overview",
+        "overview", swarm=swarm, week_kinds=timeline.WEEK_KINDS, week_hidden=hidden,
+        period=f"{timeline.long_date(start)} – {timeline.long_date(end)}", period_saved=period_saved,
         message=request.args.get("melding", ""),
         student_count=context["table"]["total"],
         added=int(added) if added.isdigit() else 0,
@@ -359,24 +378,15 @@ def save_custom_value(student_id: int, column_id: int):
 
 @bp.get("/evaluaties")
 def evaluations():
-    """Spec 029: the timeline of evaluations for the chosen students."""
+    """Spec 057, F6: only what the user has to assess: my workload and Te beoordelen door mij (spec 030)."""
     conn = get_db()
     me = current_app.extensions["portflow"].user_name
-    who = timeline.save_who(conn, request.args["wie"], me) if "wie" in request.args else timeline.saved_who(conn, me)
     start, end, period_saved = overview_data.semester_period(conn, date.today())
-    rows = overview_data.apply_filters(overview_data.student_rows(conn, date.today()), {"wie": who},
-                                       current_app.extensions["portflow"].user_name)
-    hidden = timeline.hidden_kinds(conn)   # spec 051
-    weeks = timeline.week_counts(rows, start, end, hidden)
-    return render_page("evaluations", who=who, who_options=overview_data.who_options(conn, me), weeks=weeks,
-                       week_kinds=timeline.WEEK_KINDS, week_hidden=hidden,
-                       scale=timeline.scale(weeks), period=f"{timeline.long_date(start)} – {timeline.long_date(end)}",
-                       period_saved=period_saved,
-                       blocks=timeline.project_blocks(rows),
+    return render_page("evaluations",
+                       workload=workload.chart(workload.weeks(conn, start, end, date.today(), me)),   # spec 057
+                       period=f"{timeline.long_date(start)} – {timeline.long_date(end)}", period_saved=period_saved,
                        requests=requests_to_review.open_requests(conn, date.today()),   # spec 030
-                       colleague_requests=requests_to_review.colleague_requests(rows, date.today()),   # spec 052
-                       fetched=bool(db.get_setting(current_app.config["DATABASE"], S_REQUESTS_FETCHED)),
-                       student_count=len(rows))
+                       fetched=bool(db.get_setting(current_app.config["DATABASE"], S_REQUESTS_FETCHED)))
 
 
 @bp.post("/evaluaties/grafiek")
@@ -384,7 +394,7 @@ def save_week_kinds():
     """Spec 051, F4, F5: which kinds the week charts show; one choice for every chart, kept."""
     timeline.save_shown_kinds(get_db(), request.form.getlist("soort"))
     target = request.form.get("next") or ""
-    return redirect(target if target.startswith("/") and not target.startswith("//") else url_for("pages.evaluations"))
+    return redirect(target if target.startswith("/") and not target.startswith("//") else url_for("pages.overview"))
 
 
 @bp.post("/namen-verbergen")
@@ -457,37 +467,55 @@ def fetch_evidence(student_id: int):
 
 @bp.get("/evaluaties/<int:request_id>")
 def evaluation_page(request_id: int):
-    """Spec 039: one review request with everything needed to assess it."""
+    """Spec 039, reorganised by spec 055: on the left the student's explanation, the AI advice and
+    the mentioned evidence as tabs; on the right the user's own assessment (a local draft)."""
     conn = get_db()
     today = date.today()
-    start, end, period_saved = overview_data.semester_period(conn, today)
+    start, end, _ = overview_data.semester_period(conn, today)
     came_from = request.args.get("van") if request.args.get("van") in ("overview", "evaluations") else "evaluations"
     _, student_id = evaluation_page_data.student_of(conn, request_id)
 
-    def mention(evidence_id: int, label: str) -> str | None:   # F6
+    def mention(evidence_id: int, label: str) -> str | None:   # spec 039, F6; spec 055, F3: opens its tab
         return url_for("pages.evidence_panel", student_id=student_id, ids=evidence_id) if student_id else None
 
     data = evaluation_page_data.build(conn, request_id, today, start, end, mention)
-    if data is None:   # F9
+    if data is None:   # spec 039, F9
         return render_template("evaluation_page.html", page={"title": "Evaluatie niet gevonden", "label": "Evaluatie"},
                                active="evaluations", data=None), 404
     context = {}
-    row = next((r for r in overview_data.student_rows(conn, today) if r["id"] == student_id), None) if student_id else None
-    if row:
-        hidden = timeline.hidden_kinds(conn)   # spec 051
-        weeks = timeline.student_weeks(row, start, end, hidden)
-        context = dict(_evidence_context(conn, student_id, weeks, start, end, skills=data["codes"]),
-                       week_kinds=timeline.WEEK_KINDS, week_hidden=hidden,
-                       row=row, blocks=[[row]], weeks=weeks, tallest=max((len(w["blocks"]) for w in weeks), default=0))
     if data["skills"]:
-        context.update(ai_routes.card_context(conn, request_id))   # spec 040
+        context.update(ai_routes.card_context(conn, request_id))   # spec 040; spec 055, F4a: in its own tab
     r = data["request"]
+    # Spec 060: comparable work per skill; an open request to the user is prepared in the background (3B).
+    similar = embeddings.page(conn, request_id, data["codes"], r["student_id"])
+    indexer = current_app.extensions["embeddings"]
+    if similar and similar["available"] and r["to_me"] and any(similar["skills"][c]["similar"] is None for c in data["codes"]):
+        indexer.start(only=[request_id], quiet=True)
+    context.update(similar=similar, similar_busy=indexer.status()["running"])
     parent = {"title": r["student"],   # spec 039, F1: Evaluaties › <student> › <title>
               "href": url_for("pages.student_page", student_id=r["student_id"], van=came_from) if r["student_id"] else None}
     return render_template(
         "evaluation_page.html", page={"title": r["title"], "label": r["title"], "parent": parent},
-        active=came_from, data=data, period=f"{timeline.long_date(start)} – {timeline.long_date(end)}",
-        period_saved=period_saved, **context)
+        active=came_from, data=data, student_id=student_id, saved=request.args.get("bewaard") == "1",
+        mention_tabs=[{"id": eid, "label": label, "href": mention(eid, label)} for eid, label in data["mentions"]],
+        **context)
+
+
+@bp.post("/evaluaties/<int:request_id>/concept")
+def save_review_draft(request_id: int):
+    """Spec 055, F8: keep the user's own assessment as a local draft (sent while typing, or with the button)."""
+    conn = get_db()
+    today = date.today()
+    start, end, _ = overview_data.semester_period(conn, today)
+    data = evaluation_page_data.build(conn, request_id, today, start, end)
+    if data is None:
+        abort(404)
+    if not data["editable"]:   # F11: only a request that is open to the user
+        abort(409)
+    review_drafts.save(conn, request_id, review_drafts.from_form(data["codes"], request.form))
+    if request.headers.get("X-Requested-With") == "fetch":
+        return ("", 204)
+    return redirect(url_for("pages.evaluation_page", request_id=request_id, bewaard=1))
 
 
 @bp.get("/studenten/<int:student_id>/feedback")
@@ -589,10 +617,83 @@ def squads():
     items = projects.all_projects(conn)
     loose = projects.without_project(conn)
     confirm_id = request.args.get("verwijder", "")
+    confirm = next((p for p in items if str(p["id"]) == confirm_id), None)
     return render_page("squads", items=items, without=loose,
                        management=summary.projects(conn) if items else None,   # spec 027
-                       confirm=next((p for p in items if str(p["id"]) == confirm_id), None),
+                       confirm=confirm,
+                       confirm_notes=note_data.count_for_project(conn, confirm["id"]) if confirm else 0,   # spec 058, F9
                        added=request.args.get("toegevoegd", ""))
+
+
+# Notities (spec 058) ---------------------------------------------------------------------------
+
+def _notes_page(chosen: str = "", *, new_text: str = "", error: str = "", edit_id: int | None = None,
+                edit_text: str | None = None, edit_error: str = "", status: int = 200, list_only: bool = False):
+    """F2-F8: the form at the top, then the notes about what is chosen at Over (F4: one choice for
+    both). `list_only`: only the list, for the page to swap in when Over changes."""
+    conn = get_db()
+    label = note_data.subject_label(conn, chosen)
+    if label is None:
+        chosen = ""
+    confirm_id = request.args.get("verwijder", "")
+    items = note_data.about(conn, chosen) if chosen else []
+    if edit_id is None and request.args.get("bewerk", "").isdigit():
+        edit_id = int(request.args["bewerk"])
+    context = dict(chosen=chosen, chosen_label=label, notes=items, edit_id=edit_id, edit_text=edit_text,
+                   edit_error=edit_error, confirm=next((n for n in items if str(n["id"]) == confirm_id), None))
+    if list_only:
+        return render_template("_note_list.html", **context), status
+    user = current_app.extensions["portflow"].user_name
+    return render_page("notes", subjects=note_data.subjects(conn, user, chosen), new_key=chosen, new_text=new_text,
+                       error=error, **context), status
+
+
+@bp.get("/notities")
+def notes():
+    return _notes_page(request.args.get("over", ""), new_text=request.args.get("tekst", ""),   # tekst: Notities tonen without JavaScript
+                       list_only=request.args.get("deel") == "lijst")
+
+
+@bp.post("/notities")
+def note_add():
+    """F2, F3: save a note; without text or subject the page says what is missing and keeps the text."""
+    key, text = request.form.get("over", ""), request.form.get("tekst", "").strip()
+    conn = get_db()
+    missing = [what for what, ok in (("vul een tekst in", bool(text)),
+                                      ("kies bij Over een project of student", note_data.subject_label(conn, key) is not None))
+               if not ok]
+    if missing:
+        error = " en ".join(missing) + "."
+        return _notes_page(key, new_text=request.form.get("tekst", ""),
+                           error=error[0].upper() + error[1:], status=400)
+    note_data.add(conn, key, text)
+    return redirect(url_for("pages.notes", over=key))
+
+
+@bp.post("/notities/<int:note_id>/bewerken")
+def note_edit(note_id: int):
+    """F7: new text; the subject stays."""
+    conn = get_db()
+    note = note_data.find(conn, note_id)
+    if note is None:
+        abort(404)
+    text = request.form.get("tekst", "").strip()
+    if not text:
+        return _notes_page(note_data.key_of(note), edit_id=note_id, edit_text="",
+                           edit_error="Vul een tekst in, of kies Verwijderen.", status=400)
+    note_data.update(conn, note_id, text)
+    return redirect(url_for("pages.notes", over=note_data.key_of(note)))
+
+
+@bp.post("/notities/<int:note_id>/verwijderen")
+def note_delete(note_id: int):
+    """F8: after the confirmation on the page."""
+    conn = get_db()
+    note = note_data.find(conn, note_id)
+    if note is None:
+        abort(404)
+    note_data.delete(conn, note_id)
+    return redirect(url_for("pages.notes", over=note_data.key_of(note)))
 
 
 # Kolommen (spec 024, K1-K5) ------------------------------------------------------------------
@@ -918,7 +1019,7 @@ def settings():
         always_visible=connection.always_visible,
         browser_choice=browser_settings(),                          # spec 045, F11
         browsers_result=request.args.get("browsers") if request.args.get("browsers") in ("opgeslagen", "geopend") else None,
-        # Spec 040, F11 and spec 042: the section AI-advies comes from GET /instellingen/ollama (spec 050).
+        # Spec 040, F11 and spec 042: the section AI-overzicht comes from GET /instellingen/ollama (spec 050).
     )
 
 

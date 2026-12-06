@@ -59,7 +59,7 @@ class StudentPageCase(unittest.TestCase):
 
 class TestLinks(StudentPageCase):   # F1
     def test_names_link_to_the_student_page(self):
-        for path, came_from in (("/", "overview"), ("/evaluaties?wie=iedereen", "evaluations")):
+        for path, came_from in (("/", "overview"),):   # spec 057, F6: no table on Evaluaties any more
             with self.subTest(path=path):
                 self.assertIn(f'href="/studenten/1?van={came_from}"', self.html(path))
 

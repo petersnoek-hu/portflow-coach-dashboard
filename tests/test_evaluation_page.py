@@ -118,17 +118,13 @@ class TestData(PageCase):
         self.assertEqual([(t["evidence"], t["replies"], t["roles"]) for t in pl["threads"]], [("Sprintplanning", 1, ["coach"])])
         self.assertEqual(bd["threads"], [])
 
-    def test_previous_and_next_in_to_review(self):   # F13: oldest first: 80, 70, 90
-        data = self.build()
-        self.assertEqual((data["previous"], data["next"], data["queue_position"]), (80, 90, (2, 3)))
-
     def test_request_to_someone_else(self):   # F1, F5
         with self.conn:
             self.conn.execute("INSERT INTO evaluations (student_id, skill, kind, level, date, review_request_id, "
                               "review_request_title, review_request_status) VALUES (1, 'OC', 'self', '1', ?, 75, "
                               "'OC voor de gildemeester', 'submitted')", (day(2),))
         data = self.build(75)
-        self.assertEqual((data["request"]["note_known"], data["request"]["to_me"], data["queue_position"]), (False, False, None))
+        self.assertEqual((data["request"]["note_known"], data["request"]["to_me"], data["editable"]), (False, False, False))
         self.assertEqual(data["codes"], ["OC"])
         self.assertEqual(data["skills"][0]["assessor"], "gildemeester")
 
@@ -137,45 +133,77 @@ class TestData(PageCase):
 
 
 class TestPage(PageCase):
-    def test_remarks_per_skill(self):   # spec 043, F4
-        with self.conn:
-            self.conn.execute("INSERT INTO evidence_comments (comment_id, student_id, evidence_id, kind, text, created_at, "
-                              "author_id, author_name, author_role, version) VALUES (3, 1, 501, 'comment', 'Let op de planning', ?, "
-                              "50, 'Joost Visser', 'coach', 1)", (datetime.now(timezone.utc).isoformat(),))
+    def test_page_shows_everything(self):   # spec 039 F1, F5, F13; spec 055 F1-F7
         html = self.page().get_data(as_text=True)
-        self.assertIn("1 feedbackvraag · 1 opmerking", html)
-        self.assertIn("opmerking van Joost Visser (coach)", html)
-        self.assertIn("1 opmerking</span>", html)
-
-    def test_page_shows_everything(self):   # F1-F13
-        html = self.page().get_data(as_text=True)
-        for text in ("PL &amp; BD 2e evaluatie", "Stand van zaken", "Evaluaties per week", "Toelichting van de student",
-                     "Zelfevaluatie", "Eerdere evaluaties", "Bewijsstukken", "Feedback <span", "genoemd in zelfevaluatie",
-                     "nieuw sinds vorige beoordeling", "2 van 3", "Bewijsstukken per vaardigheid"):
+        for text in ("PL &amp; BD 2e evaluatie", "Toelichting van de student", 'class="evaluation-work"',
+                     'data-tab="uitleg"', 'data-tab="ai-advies"', "Jouw beoordeling", 'name="niveau-PL"',
+                     'name="tekst-BD"', "coach beoordeelt", 'data-copy-field="tekst-PL"'):
             self.assertIn(text, html)
-        self.assertIn('class="col-skill cat-social is-requested"', html)   # F2: PL and BD marked
-        self.assertIn('href="/evaluaties/80"', html)
-        self.assertIn('data-refresh-scope', html)   # spec 041, F3: Verversen fetches only Lotte
+        for text in ("2 van 3", "Vorige", "Volgende", 'name="tekst-algemeen"'):   # spec 055, F6, F10
+            self.assertNotIn(text, html)
+        self.assertIn('class="evaluation-work" data-refresh-scope data-refresh-student="1"', html)   # spec 041, F3: Verversen fetches only Lotte
+        self.assertNotIn('evaluation-head', html)   # spec 055, F1: no card with the request
         # F1 (changed 2026-11-23): Evaluaties › <student> › <title>, the student links to the student page.
         self.assertRegex(html, r'<a class="crumb-link" href="/evaluaties">Evaluaties</a>\s*<span class="crumb-sep"[^>]*>›</span>\s*'
                                r'<a class="crumb-link" href="/studenten/1\?van=evaluations">Lotte Bakker</a>\s*'
                                r'<span class="crumb-sep"[^>]*>›</span>\s*<h1 class="crumb-title">PL &amp; BD 2e evaluatie</h1>')
-        self.assertIn('data-live="cell-1-PL"', html)   # spec 041, F7: updated without reloading
         self.assertIn('data-live="eval-note"', html)
-        self.assertIn('href="/evaluaties/90"', html)
 
-    def test_timeline_only_requested_skills(self):   # F7
+    def test_progress_and_evidence_lists_are_gone(self):   # spec 055, F10: on the student page
         html = self.page().get_data(as_text=True)
-        block = html[html.index('id="evidence-block"'):]
-        self.assertIn('title="Plannen">PL</span>', block)
-        self.assertNotIn('>KO</span>', block)
-        self.assertIn("vaardigheden=PL,BD", block)
+        for text in ("Stand van zaken", "Evaluaties per week", "Bewijsstukken per vaardigheid", "Eerdere evaluaties",
+                     "nieuw sinds vorige beoordeling", 'data-live="cell-1-PL"'):
+            self.assertNotIn(text, html)
+        self.assertIn('id="evidence-block" data-fetch="/studenten/1/bewijsstukken" data-silent hidden', html)
 
-    def test_feedback_rows_in_the_timeline(self):   # F12: feedback questions/replies as rows, for the requested skills
+    def test_tabs_of_mentioned_evidence(self):   # spec 055, F2-F4: note first, then the self-evaluations
         html = self.page().get_data(as_text=True)
-        block = html[html.index('id="evidence-block"'):]
-        self.assertIn("feedback-mark feedback-request", block)   # the Feedbackvraag row (on evidence 501, PL)
-        self.assertIn("feedback-mark feedback-reply", block)     # the Reactie row
+        retro, plan, old = (html.index('data-tab="bewijsstuk-502"'), html.index('data-tab="bewijsstuk-501"'),
+                            html.index('data-tab="bewijsstuk-999"'))
+        self.assertLess(retro, plan)
+        self.assertLess(plan, old)
+        self.assertIn('data-src="/studenten/1/bewijsstuk?ids=501"', html)
+        self.assertIn('<a class="evidence-mention" href="/studenten/1/bewijsstuk?ids=501"', html)   # opens its tab (app.js)
+
+    def test_levels_below_each_other(self):   # spec 055, F5: "N · title", the text shown by CSS for the chosen one
+        html = self.page().get_data(as_text=True)
+        right = html[html.index('data-review-draft'):html.index('name="tekst-PL"')]
+        self.assertEqual(right.count('class="level-row"'), 5)
+        self.assertIn("<strong>0</strong> · Startniveau", right)
+        for level in range(1, 5):
+            text = lef.level_text("PL", level)
+            self.assertIn(f"<strong>{level}</strong> · {text['title']}", right)
+            self.assertIn(text["html"], right)
+
+    def test_draft_is_kept(self):   # spec 055, F8
+        response = self.client.post("/evaluaties/70/concept", data={"niveau-PL": "2", "tekst-PL": "Plant zelfstandig",
+                                                                     "niveau-KO": "3"},
+                                    headers={"X-Requested-With": "fetch"})
+        self.assertEqual(response.status_code, 204)
+        rows = {r["skill"]: (r["level"], r["text"]) for r in self.conn.execute("SELECT * FROM review_drafts")}
+        self.assertEqual(rows, {"PL": (2, "Plant zelfstandig")})   # KO is not asked
+        html = self.page().get_data(as_text=True)
+        self.assertIn('name="niveau-PL" value="2" checked', html)
+        self.assertIn(">Plant zelfstandig</textarea>", html)
+        # Without JavaScript: the button, then back to the page.
+        response = self.client.post("/evaluaties/70/concept", data={"niveau-PL": "9", "tekst-PL": ""})
+        self.assertEqual(response.headers["Location"], "/evaluaties/70?bewaard=1")
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM review_drafts WHERE skill = 'PL'").fetchone()[0], 0)
+
+    def test_read_only_when_not_to_me(self):   # spec 055, F11
+        with self.conn:
+            self.conn.execute("UPDATE received_requests SET status = 'scored' WHERE review_request_id = 70")
+            self.conn.execute("UPDATE evaluations SET review_request_status = 'scored' WHERE review_request_id = 70")
+            self.conn.execute("INSERT INTO evaluations (student_id, skill, kind, level, date, assessor, review_request_id, "
+                              "review_request_title, review_request_status, text) VALUES (1, 'PL', 'assessed', '2', ?, "
+                              "'Noor Smit', 70, 'PL & BD 2e evaluatie', 'scored', '<p>Sterke planning</p>')", (day(1),))
+        html = self.page().get_data(as_text=True)
+        self.assertNotIn("data-review-draft", html)
+        self.assertNotIn('name="niveau-PL"', html)
+        self.assertIn("Dit verzoek is al beoordeeld.", html)
+        self.assertIn("Sterke planning", html)
+        self.assertIn("Nog niet beoordeeld.", html)   # BD
+        self.assertEqual(self.client.post("/evaluaties/70/concept", data={"niveau-PL": "1"}).status_code, 409)
 
     def test_note_before_and_after_fetching(self):   # F5
         self.assertIn("De student heeft geen toelichting geschreven.", self.page(80).get_data(as_text=True))
@@ -200,6 +228,10 @@ class TestPage(PageCase):
 
 
 class TestMentions(PageCase):
+    def test_mentions_in_order(self):   # spec 055, F2
+        texts = [MENTION.format(id=8, label="B &amp; C"), None, MENTION.format(id=7, label="A") + MENTION.format(id=8, label="B")]
+        self.assertEqual(evaluation_page.mentions_in_order(texts), [(8, "B & C"), (7, "A")])
+
     def test_mentioned_ids(self):
         self.assertEqual(evaluation_page.mentioned_ids(MENTION.format(id=7, label="a") + MENTION.format(id=8, label="b")), {7, 8})
         self.assertEqual(evaluation_page.mentioned_ids("<span data-id='3'>x</span>"), set())

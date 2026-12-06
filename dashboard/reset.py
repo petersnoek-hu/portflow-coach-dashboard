@@ -12,6 +12,7 @@ from .portflow_connection import (S_ALWAYS_VISIBLE, S_CANVAS_URL, S_LAST_REFRESH
 from .ai_advice import PROMPT_SETTINGS
 from .claude_ai import S_APPROVED as S_CLAUDE_APPROVED, S_KEY as S_CLAUDE_KEY
 from .ollama import S_MODEL, S_URL
+from .embeddings import S_MODEL as S_EMBEDDING_MODEL
 from .portflow_token import TOKEN_KEY, remove_token
 
 CONFIRM_WORD = "VERWIJDEREN"
@@ -19,12 +20,12 @@ BACKUP_DIR = "reservekopieen"
 
 # F5: the settings of the Portflow connection stay.
 KEPT_SETTINGS = (TOKEN_KEY, S_CANVAS_URL, S_ALWAYS_VISIBLE, S_PORTFOLIO_ID, S_USER_NAME, S_LAST_REFRESH, S_LAST_REFRESH_KIND,
-                 S_URL, S_MODEL, "ai_trial", S_CLAUDE_KEY, S_CLAUDE_APPROVED, *PROMPT_SETTINGS)   # spec 040: the AI settings stay too (no student data)
+                 S_URL, S_MODEL, S_EMBEDDING_MODEL, "ai_trial", S_CLAUDE_KEY, S_CLAUDE_APPROVED, *PROMPT_SETTINGS)   # spec 040: the AI settings stay too (no student data)
 
 # F2: what disappears, with a count (table, Dutch label).
 SUMMARY = [("students", "studenten"), ("evaluations", "evaluaties (bewaarde kopie uit Portflow)"),
            ("received_requests", "evaluatieverzoeken aan jou (bewaarde kopie uit Portflow)"),
-           ("squads", "projecten"), ("semesters", "semesters"),
+           ("squads", "projecten"), ("notes", "notities"), ("semesters", "semesters"),   # notes: spec 058, F9
            ("guilds", "gildes"), ("staff", "coaches en gildemeesters"), ("custom_columns", "eigen kolommen"),
            ("settings", "instellingen")]
 

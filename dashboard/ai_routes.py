@@ -1,9 +1,9 @@
-"""Spec 040: the wizard "AI-advies instellen" (F12), the settings (F11) and the advice on the
+"""Spec 040: the wizard "AI-overzicht instellen" (F12), the settings (F11) and the advice on the
 evaluation page (F1-F10)."""
 
 from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, url_for
 
-from . import ai_advice, ai_log, claude_ai, db, evaluation_page, ollama
+from . import ai_advice, ai_log, claude_ai, db, embeddings, evaluation_page, ollama
 from .skills import NAMES as SKILL_NAMES, SKILLS
 from .db import get_db
 from .overview import semester_period
@@ -26,13 +26,15 @@ def readiness(database: str, timeout_ok: bool = True) -> dict:
     """The state of Ollama and the model, for the wizard, Instellingen and the evaluation page."""
     import time
     url, model = ai_advice.settings(database)
-    state = {"url": url, "model": model, "version": None, "has_model": False, "models": [], "error": ""}
+    state = {"url": url, "model": model, "version": None, "has_model": False, "models": [], "embedding_models": [], "error": ""}
     started = time.monotonic()
     step = "versie"
     try:
         state["version"] = ollama.version(url)
         step = "modellen"
-        state["models"] = ollama.models(url)
+        found = ollama.models(url)
+        state["models"] = ollama.language_models(found)            # spec 060, F11: only these write an advice
+        state["embedding_models"] = ollama.embedding_models(found)
         state["has_model"] = ollama.has_model(url, model)
     except ollama.OllamaError as error:
         state["error"] = error.message
@@ -79,7 +81,7 @@ def _trial(database: str, model: str) -> dict | None:
 
 @bp.get("/instellingen/ollama")
 def settings_status():
-    """Spec 050: the content of the section AI-advies in Instellingen (spec 040, F11, F27-F33; spec 042),
+    """Spec 050: the content of the section AI-overzicht in Instellingen (spec 040, F11, F27-F33; spec 042),
     loaded by app.js after the page, so Instellingen does not wait for a stopped Ollama."""
     database = _database()
     state = readiness(database)   # writes the log first (spec 042)
@@ -112,7 +114,7 @@ def setup():
     order = ["memory", "ollama", "model", "trial"]
     current = next((s for s in order[1:] if not steps[s]), "done")
     return render_template(
-        "ai_setup.html", page={"title": "AI-advies instellen", "label": "Instellingen › AI-advies"}, active="settings",
+        "ai_setup.html", page={"title": "AI-overzicht instellen", "label": "Instellingen › AI-overzicht"}, active="settings",
         state=state, steps=steps, current=current, memory=memory, min_memory=ollama.MIN_MEMORY_GB,
         system=ollama.system_name(), trial=trial, slow=SLOW_SECONDS, download_url=ollama.DOWNLOAD_URL,
         default_model=ollama.DEFAULT_MODEL, default_size=ollama.DEFAULT_MODEL_SIZE,
@@ -122,7 +124,7 @@ def setup():
                 "saved": request.args.get("claude") == "ok", "allowed": claude_allowed},
         prompt=ai_advice.system_prompt(database), prompt_is_default=ai_advice.system_prompt(database) == ai_advice.SYSTEM,
         skill_prompts=ai_advice.skill_prompts(database), skills=SKILLS, skill_names=SKILL_NAMES,
-        prompt_saved=request.args.get("opdracht") == "ok",
+        prompt_saved=request.args.get("opdracht") == "ok", embed=embedding_context(database, state),
         **log_context(get_db(), state, "wizard"))   # spec 042
 
 
@@ -135,6 +137,9 @@ def save_settings():
     if model:
         if not ollama.valid_name(model):
             abort(400)
+        if _is_embedding_model(database, model):   # spec 060, F11: an embedding model cannot write an advice
+            ai_log.add(database, "Instellingen", False, f"{model} is een embeddingmodel; het standaardmodel is niet gewijzigd")
+            return redirect(url_for("ai.setup", fout="embedding") + "#stap-3")
         db.set_setting(database, ollama.S_MODEL, model)
         ai_log.add(database, "Instellingen", True, f"Standaardmodel is nu {model}")
     if url:
@@ -146,6 +151,14 @@ def save_settings():
     if request.form.get("terug") == "instellingen":   # F27: the default model chosen in Instellingen
         return redirect(url_for("pages.settings", model="ok") + "#ai-advies")
     return redirect(url_for("ai.setup") + "#stap-" + request.form.get("stap", "3"))
+
+
+def _is_embedding_model(database: str, model: str) -> bool:
+    """Spec 060, F11: whether an installed model is an embedding model; unknown or Ollama silent: no."""
+    try:
+        return any(m["name"] == model and m.get("embedding") for m in ollama.models(ai_advice.settings(database)[0]))
+    except ollama.OllamaError:
+        return False
 
 
 @bp.post("/instellingen/ai-advies/laptop")
@@ -258,11 +271,77 @@ def prompts_save():
     return redirect(url_for("ai.setup", opdracht="ok") + "#opdracht")
 
 
+# Spec 060, F9: the embedding model and preparing comparable work --------------------------------------
+
+def embedding_context(database: str, state: dict | None = None) -> dict:
+    """F9: the card "Embeddingmodel (Ollama)" in the wizard; `state` from readiness() saves asking Ollama again."""
+    url = ai_advice.settings(database)[0]
+    model = embeddings.model_name(database)
+    offered = [dict(m, suggested=True) for m in embeddings.MODELS]
+    try:
+        has = ollama.has_model(url, model)
+        error = ""
+        known = {m["name"] for m in offered} | {m["name"] + ":latest" for m in offered}   # spec 060, F11: others already in Ollama
+        offered += [{"name": m["name"], "size": f"{m['size_gb']} GB".replace(".", ","), "note": "Staat al in Ollama."}
+                    for m in (state["embedding_models"] if state and state.get("version") else ollama.embedding_models(ollama.models(url)))
+                    if m["name"] not in known]
+    except ollama.OllamaError as e:
+        has, error = False, e.message
+    updated = db.get_setting(database, embeddings.S_UPDATED)
+    if updated:
+        from datetime import datetime
+        moment = datetime.fromisoformat(updated).astimezone()
+        updated = f"{moment.day}-{moment.month}-{moment.year} {moment:%H:%M}"
+    return {"model": model, "has_model": has, "error": error, "models": offered,
+            "default": embeddings.DEFAULT_MODEL, "counts": embeddings.counts(get_db()), "updated": updated,
+            "job": current_app.extensions["embeddings"].status(), "pull": current_app.extensions["ollama_pull"].status()}
+
+
+@bp.post("/instellingen/ai-advies/embeddings")
+def embedding_model_save():
+    """F9: the chosen embedding model."""
+    model = request.form.get("model", "").strip()
+    if not ollama.valid_name(model):
+        abort(400)
+    db.set_setting(_database(), embeddings.S_MODEL, model)
+    return redirect(url_for("ai.setup") + "#embeddings")
+
+
+@bp.post("/instellingen/ai-advies/embeddings/downloaden")
+def embedding_pull():
+    """F9: let Ollama download the embedding model (the same download as the language model)."""
+    url = ai_advice.settings(_database())[0]
+    current_app.extensions["ollama_pull"].start(url, embeddings.model_name(_database()))
+    if request.headers.get("X-Requested-With") == "fetch":
+        return jsonify(current_app.extensions["ollama_pull"].status())
+    return redirect(url_for("ai.setup") + "#embeddings")
+
+
+@bp.post("/instellingen/ai-advies/embeddings/starten")
+def embedding_start():
+    """F1: fetch and embed all own assessments (only what is missing or changed)."""
+    current_app.extensions["embeddings"].start()
+    return redirect(url_for("ai.setup") + "#embeddings")
+
+
+@bp.post("/instellingen/ai-advies/embeddings/stoppen")
+def embedding_stop():
+    current_app.extensions["embeddings"].stop()
+    if request.form.get("terug") == "themas":   # spec 062
+        return redirect(url_for("ai.themes_page") + "#indelen")
+    return redirect(url_for("ai.setup") + "#embeddings")
+
+
+@bp.get("/instellingen/ai-advies/embeddings/status")
+def embedding_status():
+    """F1: the progress, for the card while it runs."""
+    return jsonify(current_app.extensions["embeddings"].status())
+
+
 # The advice on the evaluation page -----------------------------------------------------------------
 
-def card_context(conn, request_id: int, judgment: dict | None = None, error: str = "") -> dict:
-    """What the advice card needs (F1-F10, F24-F26). `judgment` and `error`: a form that was sent
-    back because the own judgment was not complete (F24)."""
+def card_context(conn, request_id: int) -> dict:
+    """What the card needs (spec 040, F1-F10; spec 061)."""
     database = _database()
     from datetime import date
     start, end, _ = semester_period(conn, date.today())
@@ -279,15 +358,13 @@ def card_context(conn, request_id: int, judgment: dict | None = None, error: str
         chosen = ai_advice.choice_key("lokaal", ai_advice.settings(database)[1])
     if chosen not in {s["key"] for s in services}:
         chosen = services[0]["key"] if services else ""
-    skills = [{"code": s["code"], "name": s["name"], "assessor": s["assessor"]} for s in data["skills"]] if data else []
-    own = judgment if judgment is not None else ai_advice.saved_judgment(conn, request_id)
+    assessors = {s["code"]: s["assessor"] for s in data["skills"]} if data else {}
     import time
     progress = ai_advice.progress_view(job, time.time()) if job and job.get("state") == "running" else None   # F34
     return {"advice_request_id": request_id, "advice": advice, "advice_job": job, "advice_progress": progress,
             "advice_ready": readiness(database), "advice_services": services, "advice_choice": chosen,
-            "advice_counts": ai_advice.overview(data) if data else None,
-            "judgment_skills": skills, "judgment": own, "judgment_error": error,
-            "judgment_complete": ai_advice.judgment_complete([s["code"] for s in skills], own)}
+            "advice_counts": ai_advice.overview(data) if data else None, "advice_assessors": assessors,
+            "max_images": ai_advice.MAX_IMAGES}
 
 
 @bp.get("/evaluaties/<int:request_id>/advies")
@@ -295,13 +372,10 @@ def advice_card(request_id: int):
     return render_template("_ai_advice.html", **card_context(get_db(), request_id))
 
 
-JUDGMENT_MISSING = "Vul eerst bij elke vaardigheid je eigen niveau en een toelichting in."
-
-
 @bp.post("/evaluaties/<int:request_id>/advies")
 def advice_start(request_id: int):
-    """F1, F9: ask (or ask again) for an advice; it is made in the background (F4). F24: only with a
-    complete own judgment, which is kept (F26) and sent with it (F25)."""
+    """F1, F9: ask (or ask again) for an overview; it is made in the background (F4). Spec 061, F1:
+    no own judgment first."""
     conn = get_db()
     if not conn.execute("SELECT 1 FROM evaluations WHERE review_request_id = ? LIMIT 1", (request_id,)).fetchone():
         abort(404)
@@ -309,18 +383,8 @@ def advice_start(request_id: int):
     services = {s["key"] for s in ai_advice.available(_database(), _user())}
     if choice not in services and not (choice == "lokaal" and ai_advice.choice_key("lokaal", ai_advice.settings(_database())[1]) in services):
         abort(400)
-    from datetime import date
-    start, end, _ = semester_period(conn, date.today())
-    data = evaluation_page.build(conn, request_id, date.today(), start, end)
-    codes = data["codes"] if data else []
-    judgment = ai_advice.judgment_from_form(codes, request.form)
-    if not ai_advice.judgment_complete(codes, judgment):
-        if request.headers.get("X-Requested-With") == "fetch":
-            return render_template("_ai_advice.html", **card_context(conn, request_id, judgment, JUDGMENT_MISSING))
-        abort(400)
-    ai_advice.save_judgment(_database(), request_id, judgment)
     service, model = ai_advice.parse_choice(choice, _database())
-    current_app.extensions["ai_jobs"].start(request_id, service, model, judgment)
+    current_app.extensions["ai_jobs"].start(request_id, service, model)
     if request.headers.get("X-Requested-With") == "fetch":
         return advice_card(request_id)
     return redirect(url_for("pages.evaluation_page", request_id=request_id) + "#ai-advies")
@@ -343,3 +407,72 @@ def advice_stop(request_id: int):
     if request.headers.get("X-Requested-With") == "fetch":
         return advice_card(request_id)
     return redirect(url_for("pages.evaluation_page", request_id=request_id) + "#ai-advies")
+
+
+# Spec 062: the page "Thema's" ----------------------------------------------------------------------
+
+def _theme_key(raw: str | None) -> tuple[str, int] | None:
+    """'PL-2' -> ('PL', 2)."""
+    code, _, number = (raw or "").partition("-")
+    return (code, int(number)) if code in SKILLS and number.isdigit() else None
+
+
+@bp.get("/themas")
+def themes_page():
+    """F1-F8: per skill the themes, with forms to edit, add and delete them."""
+    conn = get_db()
+    skills = [dict(embeddings.themes(conn, code), code=code, name=SKILL_NAMES[code]) for code in SKILLS]
+    confirm = None
+    key = _theme_key(request.args.get("verwijder"))
+    if key:
+        skill = next(s for s in skills if s["code"] == key[0])
+        theme = next((t for t in skill["themes"] if t["number"] == key[1]), None)
+        if theme:
+            confirm = {"code": key[0], "number": key[1], "name": theme["name"], "own": skill["own"]}
+    adding = request.args.get("toevoegen") if request.args.get("toevoegen") in SKILLS else None
+    return render_template(
+        "themes.html", page={"title": "Thema's", "label": "Instellingen › Thema's"}, active="settings",
+        skills=skills, confirm=confirm, editing=_theme_key(request.args.get("bewerk")), adding=adding,
+        error=request.args.get("fout", ""), available=embeddings.available(conn),
+        any_own=any(s["own"] for s in skills), job=current_app.extensions["embeddings"].status())
+
+
+THEME_NAME_MISSING = "Geef het thema een naam."
+
+
+@bp.post("/themas/<code>/toevoegen")
+def theme_add(code: str):
+    """F3."""
+    if code not in SKILLS:
+        abort(404)
+    if not embeddings.add_theme(_database(), code, request.form.get("naam", ""), request.form.get("omschrijving", "")):
+        return redirect(url_for("ai.themes_page", toevoegen=code, fout=THEME_NAME_MISSING, _anchor=f"thema-{code}-nieuw"))
+    return redirect(url_for("ai.themes_page", _anchor=f"thema-{code}"))
+
+
+@bp.post("/themas/<code>/<int:number>")
+def theme_save(code: str, number: int):
+    """F2."""
+    if code not in SKILLS:
+        abort(404)
+    if not request.form.get("naam", "").strip():
+        return redirect(url_for("ai.themes_page", bewerk=f"{code}-{number}", fout=THEME_NAME_MISSING,
+                                _anchor=f"thema-{code}-{number}"))
+    if not embeddings.save_theme(_database(), code, number, request.form["naam"], request.form.get("omschrijving", "")):
+        abort(404)
+    return redirect(url_for("ai.themes_page", _anchor=f"thema-{code}-{number}"))
+
+
+@bp.post("/themas/<code>/<int:number>/verwijderen")
+def theme_delete(code: str, number: int):
+    """F4."""
+    if code not in SKILLS or not embeddings.delete_theme(_database(), code, number):
+        abort(404)
+    return redirect(url_for("ai.themes_page", _anchor=f"thema-{code}"))
+
+
+@bp.post("/themas/indelen")
+def themes_regroup():
+    """F5: in the background, like the embedding round."""
+    current_app.extensions["embeddings"].start(regroup=True)
+    return redirect(url_for("ai.themes_page") + "#indelen")
