@@ -561,6 +561,37 @@ de ingelogde gebruiker mag zien. Velden per collectie (waargenomen): `id`, `name
 `last_import` (`id`, `imported_at`, `template_name`). `GET /portfolios/{id}/collections/{collection_id}`
 geeft dezelfde velden voor één collectie (plus `banner_image`).
 
+**Templates (onderzocht 2026-12-08, 51 gedeelde portfolio's van één coach).** Een student maakt een
+collectie vaak aan door een Portflow-template te importeren. `last_import` vertelt welke:
+`template_name` is de naam van de template, `imported_at` het moment van importeren. De
+**importcode** waarmee de student de template ophaalt, geeft de API niet terug. Er is ook geen
+code- of opleidingsveld. Een collectie zonder `last_import` (`null`) heeft de student zelf
+aangemaakt of gekopieerd (48 van de collecties in de steekproef). De student kan de naam van de
+collectie na het importeren vrij aanpassen (bijvoorbeeld "… Privé", "… Publiek", "Stage …"), dus
+`template_name` is betrouwbaarder dan `name`.
+
+Templatenamen in de steekproef (aantal collecties):
+
+| Opleiding | `template_name` |
+|---|---|
+| Open-ICT, semesters | `1. Semester 1 Open Propedeuse` (9), `2. Semester 2 Open Propedeuse` (12), `3. Semester 1 Open Projecten` (15), `3. Semester 1 Open Projecten (2e ronde)` (10), `4. Semester 2 Open Projecten` (7), `4. Semester 2 Open Projecten (2e ronde)` (5), `5. Semester 1 Open Innovatie` (10), `6. Semester 2 Open Innovatie` (5), `7. Semester 3 Open Innovatie` (12), `7. Semester 3 Open Innovatie (2e ronde)` (3) |
+| Open-ICT, afstuderen | `Afstuderen 25-26` (3), `Afstuderen - 4e jaar IICT` (1) |
+| Open-ICT, overig | `Open-ICT-Vaardigheden` (3), `Open-ICT Vaardigheden` (1), `Open-ICT Ontwikkelgesprekken` (1), `Feedback aanvragen (Openbaar)` (5) |
+| Andere opleidingen (één portfolio, van een student met een eerdere opleiding) | `Template TBK Portfolio Jaar 1 - Blok A` t/m `- Blok D`, `TBK Portfolio Jaar 2 - Blok CD (jaar 23/24)`, `TBK Stage-trainee`, `Quest`, `Change Consultant 2025`, `Lean Consultant - Jaar 4` |
+
+Templates van HCAI, Duaal of Software Engineering kwamen niet voor: alle 51 portfolio's waren van
+Open-ICT-studenten. Zie je alleen de portfolio's die met je gedeeld zijn, dan zie je ook alleen hun
+templates.
+
+Doelen (§4.4) staan op het portfolio, niet op de collectie. Alle 51 portfolio's hadden de tien
+LEF-vaardigheden als doel, al wisselt de schrijfwijze soms: "Flexibel Opstellen", "Pro actief
+handelen", "Boodschappen delen", en in één portfolio alleen codes (met `PAH` en `RT`). Dat is reden
+genoeg om op naam te koppelen met de regels van §9.1. Doelen buiten LEF in de steekproef:
+afstudeerdoelen `LU1 - Onderzoekend vermogen` t/m `LU5 - Vakbekwaamheid` (ook als
+`Afstuderen S8 LU1: …`), beroepstaken in wisselende vorm (`Software Realiseren`,
+`Beroepstaak - Software Realiseren`, `software analyseren`) en eigen doelen van studenten
+(roadmap, check-ins, sprintonderdelen).
+
 Bij `GET /shares/shared-with-me` heeft elke deling een `share_type` en een lijst `collections`
 (bij het delen van losse collecties) en een veld `evidence`.
 
