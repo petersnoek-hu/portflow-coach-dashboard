@@ -475,7 +475,8 @@ class TestSwap(TempCase):   # U3, second half
         server = make_server("127.0.0.1", 0, app)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.shutdown)
-        self.assertTrue(update_swap.dashboard_answers(server.server_port))
+        with self.assertLogs("werkzeug", "INFO"):   # keeps the request line out of the test output
+            self.assertTrue(update_swap.dashboard_answers(server.server_port))
         server.shutdown()
         server.server_close()
         self.assertFalse(update_swap.dashboard_answers(server.server_port))

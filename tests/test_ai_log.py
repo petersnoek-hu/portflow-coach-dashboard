@@ -121,7 +121,8 @@ class TestAiLog(TestJobsAndPage):
         self.assertEqual([r["text"] for r in self.lines()], [f"regel {i}" for i in (7, 6, 5, 4, 3)])
         ai_log.add(self.db_path, "Advies", False, "x" * 1000)
         self.assertEqual(len(self.lines()[0]["text"]), ai_log.MAX_TEXT)
-        ai_log.add("/bestaat/niet/db.sqlite3", "Advies", True, "x")   # no exception
+        with self.assertLogs("dashboard.ai_log", "ERROR"):   # no exception, only a line in the app's log
+            ai_log.add("/bestaat/niet/db.sqlite3", "Advies", True, "x")
 
 
 if __name__ == "__main__":

@@ -80,7 +80,8 @@ class TestFileText(unittest.TestCase):   # F7
 
     def test_unreadable_gives_none(self):
         self.assertIsNone(file_text.text_of(b"geen zip", file_text.DOCX))
-        self.assertIsNone(file_text.text_of(b"%PDF kapot", "application/pdf"))
+        with self.assertLogs("pypdf", "WARNING"):   # pypdf warns about the damaged file; keep it out of the output
+            self.assertIsNone(file_text.text_of(b"%PDF kapot", "application/pdf"))
         self.assertIsNone(file_text.text_of(b"x", "video/mp4"))
 
 
@@ -246,7 +247,7 @@ class OllamaServer:
                         self.wfile.write(json.dumps({"message": {"content": chunk}, "done": False}).encode() + b"\n")
                         self.wfile.flush()
                     self.wfile.write(json.dumps({"message": {"content": ""}, "done": True}).encode() + b"\n")
-                except (BrokenPipeError, ConnectionResetError):
+                except ConnectionError:   # the client stopped reading; on Windows a ConnectionAbortedError
                     pass
 
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
