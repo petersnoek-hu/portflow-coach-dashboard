@@ -1,6 +1,6 @@
 # 068 – Compacte en gedetailleerde voortgangstabel kiezen, met eigen kolommen
 
-**Status:** in bouw <!-- idee | uitgewerkt | in bouw | klaar -->
+**Status:** klaar <!-- idee | uitgewerkt | in bouw | klaar -->
 **Laatst bijgewerkt:** 2026-12-09
 
 ## Doel
@@ -125,3 +125,4 @@ Geen eigen ontwerp; schets van de sectie Overzicht (opengeklapt). De sectie Eval
 
 - 2026-12-09 – spec aangemaakt op verzoek van de gebruiker; vier keuzes met de gebruiker gemaakt. Status uitgewerkt, met voorstellen ter bevestiging
 - 2026-12-09 – voorstellen goedgekeurd; gebouwd. Nieuw: `table_columns.py` kent de kolommen per tabelsoort (compact: aan/uit en volgorde in `compact_table_columns`; gedetailleerd: aan/uit blijft in `overview_visible_columns`, volgorde in `detailed_table_order`). `evaluations_layout.py` kent `compact` (Overzicht) en `progress_detailed` (Evaluaties); de oude sleutels `table` en `progress` houden hun betekenis. `_table_context(who=…)` geeft de gedetailleerde tabel op Evaluaties de keuze "wie" van bovenaan en eigen onthouden filters. Instellingen › Overzicht en › Evaluaties tonen beide kolomlijsten (route `/instellingen/kolommen/<kind>`, werkt zonder JavaScript). Tests in `tests/test_table_columns.py`; de volledige suite slaagt (1148). In de browser met de eigen database bekeken. Status in bouw tot de gebruiker het heeft bekeken
+- 2026-12-09 – door de gebruiker bekeken en op klaar gezet; uitgebracht in versie 0.23.0. Status klaar

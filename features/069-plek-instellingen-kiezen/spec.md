@@ -1,6 +1,6 @@
 # 069 – Kiezen waar het menu-item Instellingen staat
 
-**Status:** in bouw <!-- idee | uitgewerkt | in bouw | klaar -->
+**Status:** klaar <!-- idee | uitgewerkt | in bouw | klaar -->
 **Laatst bijgewerkt:** 2026-12-09
 
 ## Doel
@@ -74,3 +74,4 @@ WEERGAVE
 
 - 2026-12-09 – spec aangemaakt op verzoek van de gebruiker. Status uitgewerkt, met voorstellen ter bevestiging
 - 2026-12-09 – voorstellen goedgekeurd; gebouwd: instelling `settings_menu_place` (`db.settings_place`, in de context van elke pagina), route `POST /instellingen/menu`, sectie Menu onderaan Weergave. Tests in `tests/test_settings_place.py`; de volledige suite slaagt (1157). In de browser bekeken (allebei, daarna terug op de standaard). Status in bouw tot de gebruiker het heeft bekeken
+- 2026-12-09 – door de gebruiker bekeken en op klaar gezet; uitgebracht in versie 0.23.0. Status klaar

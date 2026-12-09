@@ -135,8 +135,8 @@ Wijkt de bouw af van de spec? Dan wordt eerst de spec aangepast.
 | 065 | [Zelf kiezen wat er op Evaluaties staat](065-evaluaties-indelen/spec.md) | `klaar` |
 | 066 | [Zelf kiezen wat er op Overzicht staat](066-overzicht-indelen/spec.md) | `klaar` |
 | 067 | [AI-overzicht in plaats van niveau-advies](067-ai-overzicht/spec.md) | `klaar` (op basis van pull request #15 van Morris, daar 061) |
-| 068 | [Compacte en gedetailleerde voortgangstabel kiezen, met eigen kolommen](068-voortgangstabellen-kiezen/spec.md) | `in bouw` (gebouwd; wacht op bekijken door de gebruiker) |
-| 069 | [Kiezen waar het menu-item Instellingen staat](069-plek-instellingen-kiezen/spec.md) | `in bouw` (gebouwd; wacht op bekijken door de gebruiker) |
+| 068 | [Compacte en gedetailleerde voortgangstabel kiezen, met eigen kolommen](068-voortgangstabellen-kiezen/spec.md) | `klaar` |
+| 069 | [Kiezen waar het menu-item Instellingen staat](069-plek-instellingen-kiezen/spec.md) | `klaar` |
 
 ## Kandidaten
 
