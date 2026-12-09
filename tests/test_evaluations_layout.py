@@ -81,7 +81,7 @@ class TestChoosing(LayoutCase):
         self.assertIn('id="evaluaties"', html)
         self.assertIn("Evaluaties per week, werkvoorraad, te beoordelen door mij", html)
         self.save("progress")
-        self.assertEqual(evaluations_layout.summary(evaluations_layout.shown(self.conn)), "Voortgang")
+        self.assertEqual(evaluations_layout.summary(evaluations_layout.shown(self.conn)), "Compacte tabel")   # spec 068, F15
         self.assertEqual(evaluations_layout.summary(set()), "Niets op Evaluaties")
 
     def test_reset_brings_back_the_defaults(self):   # F8
@@ -141,7 +141,7 @@ class TestOverview(LayoutCase):   # spec 066
     def test_section_and_summary(self):   # F1
         html = self.client.get("/instellingen").get_data(as_text=True)
         self.assertIn('id="overzicht"', html)
-        self.assertIn("Tabel, evaluaties per week", html)
+        self.assertIn("Gedetailleerde tabel, evaluaties per week", html)   # spec 068, F15
         self.assertEqual(evaluations_layout.overview_summary(set()), "Niets op Overzicht")
 
 

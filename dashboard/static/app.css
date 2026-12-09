@@ -506,6 +506,17 @@ a { color: inherit; }
   box-shadow: 0 12px 32px rgba(29, 39, 35, 0.12); font-size: 14px;
 }
 .column-menu-panel .panel-title { margin: 4px 0 0; font-size: 13px; }
+.column-menu-order { margin-top: 4px; font-size: 13px; }   /* spec 068, F12 */
+
+/* Spec 068, F8: the columns of a table in Instellingen, with a tick and arrows each. */
+.setting-subtitle { margin: 0; font-size: 15px; font-weight: 600; }
+.column-order { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.column-order-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 4px 2px 0; border-bottom: 1px solid var(--border); }
+.column-order-item:last-child { border-bottom: 0; }
+.settings-form .column-order-item .checkbox { flex: 1; }
+.column-order-buttons { display: inline-flex; gap: 2px; }
+.column-order-buttons .icon-button:disabled { opacity: 0.3; cursor: default; background: transparent; }
+.table-toolbar-search { margin-bottom: 4px; }   /* spec 068, F5: only the search field above the table */
 
 .table-scroll { overflow-x: auto; }
 .student-table { width: 100%; border-collapse: collapse; font-size: 14px; }

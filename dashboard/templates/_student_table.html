@@ -6,7 +6,7 @@
 {% from "_level_cell.html" import level_cell with context %}
 {% set t = table %}
 <section class="card student-table-card{% for kind in t.colours_off %} colour-off-{{ kind }}{% endfor %}" id="student-table">
-  {% include "_table_toolbar.html" %}
+  {% include "_table_toolbar.html" %}{# spec 068, F5: with search_only only the search field #}
 
   <div class="table-subbar">
     {# F23: a tick per legend item; switched off, those cells become white with black text. #}
@@ -49,6 +49,7 @@
         {% endfor %}
         {% endif %}
         <button class="button button-secondary js-hide" type="submit">Opslaan</button>
+        <a class="column-menu-order" href="{{ url_for('pages.settings') }}#{{ 'evaluaties' if active == 'evaluations' else 'overzicht' }}">Volgorde aanpassen</a>{# spec 068, F12 #}
       </form>
     </details>
   </div>
@@ -66,14 +67,17 @@
     <thead>
       <tr>
         <th scope="col" class="col-student" data-sort="name" aria-sort="ascending"><button type="button">Student</button></th>
+        {# Spec 068, F7-F11: the columns that are on, in the user's order; "levels" is the ten skills. #}
+        {% for col in t.columns %}
+        {% if col.key == "levels" %}
         {% for code in skills %}
         <th scope="col" class="col-skill cat-{{ skill_category[code] }}" data-sort="{{ code }}" title="{{ skill_names[code] }}"><button type="button">{{ code }}</button></th>
         {% endfor %}
-        {% for c in t.custom_columns %}
+        {% elif col.custom %}{% set c = col.custom %}
         <th scope="col" class="col-custom" data-sort="custom-{{ c.id }}" title="{{ c.name }}{% if c.description %}: {{ c.description }}{% endif %}"><button type="button">{{ c.code }} <span class="col-type">{{ {"percentage": "%", "choice": "≡"}.get(c.type, "Aa") }}</span></button></th>
-        {% endfor %}
-        {% for key, label in t.extra_columns %}
-        <th scope="col" data-sort="{{ key }}"><button type="button">{{ label }}</button></th>
+        {% else %}
+        <th scope="col" data-sort="{{ col.key }}"><button type="button">{{ col.header }}</button></th>
+        {% endif %}
         {% endfor %}
         {% if t.can_note %}<th scope="col" class="col-note"><span class="visually-hidden">Notitie</span></th>{% endif %}
         {% if t.can_hide %}<th scope="col" class="col-hide"><span class="visually-hidden">Verbergen</span></th>{% endif %}
@@ -83,7 +87,7 @@
     <tbody class="table-group">
       {% if group.title %}
       <tr class="group-header">
-        <th colspan="{{ 11 + t.custom_columns|length + t.extra_columns|length + (1 if t.can_hide else 0) + (1 if t.can_note else 0) }}" scope="rowgroup">
+        <th colspan="{{ 10 + t.columns|length + (1 if t.can_hide else 0) + (1 if t.can_note else 0) }}" scope="rowgroup">
           {% if t.can_note and group.squad_id %}{# spec 058, F13: to the page Notities with this project chosen #}
           <a class="icon-button note-pencil group-note" href="{{ url_for('pages.notes', over='project-' ~ group.squad_id) }}"
              title="Notitie maken over {{ group.title }}" aria-label="Notitie maken over {{ group.title }}">{{ icon("pencil") }}</a>
@@ -117,12 +121,13 @@
             </span>
           </span>
         </th>
+        {% for col in t.columns %}{% set key = col.key %}
+        {% if key == "levels" %}
         {% for code in skills %}
         {{ level_cell(code, p.cells[code], row.id) }}
         {% endfor %}
-        {% for c in t.custom_columns %}{% include "_custom_cell.html" %}{% endfor %}
-        {% for key, label in t.extra_columns %}
-        {% if key == "guild" %}
+        {% elif col.custom %}{% set c = col.custom %}{% include "_custom_cell.html" %}
+        {% elif key == "guild" %}
         <td class="col-profile">{{ guild_badges(row.guilds) }}</td>{# spec 001, F3: an extra column since 2026-12-02 #}
         {% elif key in ("guild_master", "guild_master_full") and row.make_me_guild_master_title %}
         {# Spec 021, F2: in place of "–", or after the names of other guilds' guild masters #}

@@ -13,7 +13,7 @@ from . import (choices, columns as column_data, demo, guilds, overview as overvi
                requests_to_review, semesters as semester_data, staff, student_edit, student_intake, summary, timeline)
 from . import ai_routes, browsers, db, evidence, evidence_files, feedback, hide_names, markdown_text, paths
 from . import notes as note_data
-from . import evaluations_layout, review_drafts, workload   # specs 065, 055, 057
+from . import evaluations_layout, review_drafts, table_columns, workload   # specs 065, 055, 057, 068
 from .portflow_fetch import AUTO_REFRESH_CHOICES, auto_refresh_setting   # spec 063, F7
 from . import evaluation_panel as evaluation_panel_data
 from . import evaluation_page as evaluation_page_data
@@ -147,8 +147,11 @@ def _add_students_page(title: str) -> dict:
     return {"title": title, "label": title}
 
 
-def _table_context() -> dict:
-    """The student table (spec 001) with the filters from the query string (F13-F18)."""
+def _table_context(who: str | None = None) -> dict:
+    """The student table (spec 001) with the filters from the query string (F13-F18).
+
+    `who` is given on Evaluaties (spec 068, F6): the choice "wie" at the top of that page applies
+    and is not one of the table's own (remembered) filters."""
     conn = get_db()
     user = current_app.extensions["portflow"].user_name
     all_rows = overview_data.student_rows(conn, date.today())
@@ -157,15 +160,20 @@ def _table_context() -> dict:
     # remembered per page; without them the remembered choices apply.
     page = request.endpoint.split(".")[-1]
     keys = overview_data.filter_keys(conn)   # spec 024, G2: plus one per choice column
+    if who is not None:
+        keys = tuple(key for key in keys if key != "wie")
     if "f" in request.args or any(key in request.args for key in keys):
         chosen = {key: request.args.get(key, "") for key in keys}
         overview_data.save_filters(conn, page, chosen, default_grouping)
     else:
-        chosen = overview_data.saved_filters(conn, page)
+        chosen = {key: value for key, value in overview_data.saved_filters(conn, page).items() if key in keys}
+    if who is not None:
+        chosen["wie"] = who
     args = overview_data.valid_filters(conn, chosen, default_grouping, user, page)
     grouping = args.pop("groep")
+    own_who = args["wie"] if who is None else overview_data.WHO_DEFAULT   # spec 068, F6: not counted as a table filter
     filtered = any(v for k, v in args.items() if k != "wie") \
-        or args["wie"] != overview_data.WHO_DEFAULT or grouping != default_grouping   # F4
+        or own_who != overview_data.WHO_DEFAULT or grouping != default_grouping   # F4
     rows = overview_data.apply_filters(all_rows, args, user)
     shown = rows
     mine = staff.user_guild_ids(conn, user)
@@ -188,17 +196,17 @@ def _table_context() -> dict:
             "default_grouping": default_grouping,
             "filtered": filtered,
             "compact": overview_data.filters_compact(conn, page),   # spec 028
-            "active_filters": overview_data.active_filter_count(args, grouping, default_grouping),
+            "active_filters": overview_data.active_filter_count(dict(args, wie=own_who), grouping, default_grouping),
+            "fixed_who": who is not None,   # spec 068, F6: no choice "wie" in the toolbar
             "can_hide": True,   # spec 019, F4-F6: the eye icon with every choice of who (2026-11-19)
             "can_note": note_data.enabled(conn),   # spec 058, F12, F13: the pencils
             "all_hidden": args["wie"] == "zichtbaar" and bool(all_rows) and all(r["hidden"] for r in all_rows),
             "who_options": overview_data.who_options(conn, user, page),
             "grouping_options": overview_data.grouping_options(conn),
             "options": overview_data.filter_options(conn),
-            "extra_columns": [(key, label) for key, label in overview_data.EXTRA_COLUMNS if key in visible],
+            "columns": table_columns.shown(conn, table_columns.DETAILED),   # spec 068, F7-F11: on, in the user's order
             "all_extra_columns": overview_data.EXTRA_COLUMNS,
             "name_columns": overview_data.NAME_COLUMNS,
-            "custom_columns": [c for c in custom if f"custom:{c['id']}" in visible],
             # Spec 024, G1: the items of every choice column, for the list in the cell.
             "column_choices": {c["id"]: choices.column_items(conn, c["id"]) for c in custom if c["type"] == "choice"},
             "all_custom_columns": custom,
@@ -239,8 +247,12 @@ def overview():
         if "week_chart" in blocks:   # spec 066, F5
             weeks = timeline.week_counts(rows, start, end, hidden)
             charts.update(weeks=weeks, scale=timeline.scale(weeks))
+    if "compact" in blocks:   # spec 068, F4: the students after the filters, in project blocks
+        rows = list({row["id"]: row for group in context["table"]["groups"] for row in group["rows"]}.values())
+        charts.update(blocks=timeline.project_blocks(rows), compact_columns=table_columns.shown(conn, table_columns.COMPACT),
+                      compact_count=len(rows))
     return render_page(
-        "overview", blocks=blocks, **charts,
+        "overview", shown_blocks=blocks, **charts,
         message=request.args.get("melding", ""),
         student_count=context["table"]["total"],
         added=int(added) if added.isdigit() else 0,
@@ -410,6 +422,9 @@ def evaluations():
                        student_ids=[row["id"] for row in rows])   # spec 065, F6: Verversen without the table
         if "progress" in parts:
             context["blocks"] = timeline.project_blocks(rows)
+            context["compact_columns"] = table_columns.shown(conn, table_columns.COMPACT)   # spec 068, F7
+        if "progress_detailed" in parts:   # spec 068, F6: the choice "wie" at the top applies
+            context.update(_table_context(who=who))
         if "week_chart" in parts:
             hidden = timeline.hidden_kinds(conn)   # spec 051
             weeks = timeline.week_counts(rows, start, end, hidden)
@@ -466,7 +481,8 @@ def student_page(student_id: int):
     return render_template(
         "student.html", week_kinds=timeline.WEEK_KINDS, week_hidden=hidden, page={"title": row["name"], "label": row["name"]}, active=came_from, row=row,
         **_evidence_context(conn, student_id, weeks, start, end),   # spec 034
-        blocks=[[row]], weeks=weeks, tallest=max((len(w["blocks"]) for w in weeks), default=0),
+        blocks=[[row]], compact_columns=table_columns.shown(conn, table_columns.COMPACT),   # spec 068, F14
+        weeks=weeks, tallest=max((len(w["blocks"]) for w in weeks), default=0),
         period=f"{timeline.long_date(start)} – {timeline.long_date(end)}", period_saved=period_saved,
         requests=timeline.student_open_requests(conn, row, date.today()),
         assessed=timeline.student_assessed_requests(conn, student_id, start, end),   # F7
@@ -1103,6 +1119,8 @@ def settings():
         overview_blocks=evaluations_layout.overview_shown(conn), overview_block_choices=evaluations_layout.OVERVIEW_PARTS,   # spec 066
         overview_summary=evaluations_layout.overview_summary(evaluations_layout.overview_shown(conn)),
         overview_saved=request.args.get("overzicht") == "ok",
+        table_column_lists={kind: table_columns.columns(conn, kind) for kind in table_columns.KINDS},   # spec 068, F8
+        columns_saved=request.args.get("kolommen", ""),
         reset_step=request.args.get("bevestig") if request.args.get("bevestig") in ("alles-verwijderen", "alles-verwijderen-2") else None,
         reset_summary=reset.summary(conn),
         schemes=overview_data.SCHEMES, scheme_saved=request.args.get("kleuren") == "ok",   # spec 044, F1
@@ -1151,6 +1169,21 @@ def save_evaluation_parts():
     """Spec 065, F2: which parts Evaluaties shows, and the beeswarm on Overzicht."""
     evaluations_layout.save(get_db(), request.form.getlist("onderdeel"))
     return redirect(url_for("pages.settings", evaluaties="ok") + "#evaluaties")
+
+
+@bp.post("/instellingen/kolommen/<kind>")
+def save_table_columns(kind: str):
+    """Spec 068, F8: the columns of the compact or detailed table, on or off, and one place to the
+    front or back (the arrows submit the whole list, so the ticks are kept too)."""
+    if kind not in table_columns.KINDS:
+        abort(404)
+    order = request.form.getlist("volgorde")
+    key, _, step = request.form.get("verplaats", "").rpartition(":")
+    if key:
+        order = table_columns.move(order, key, -1 if step == "-1" else 1)
+    table_columns.save(get_db(), kind, request.form.getlist("kolom"), order)
+    section = "evaluaties" if request.form.get("sectie") == "evaluaties" else "overzicht"
+    return redirect(url_for("pages.settings", kolommen=f"{kind}-{section}") + f"#kolommen-{kind}-{section}")
 
 
 @bp.post("/instellingen/notities")

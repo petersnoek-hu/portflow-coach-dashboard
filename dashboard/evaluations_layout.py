@@ -1,5 +1,9 @@
 """Which parts the pages Evaluaties (spec 065) and Overzicht (spec 066) show.
 
+Spec 068 splits the progress table in two on both pages: compact and detailed. The keys of before
+stay ("progress" is the compact table on Evaluaties, "table" the detailed one on Overzicht), so a
+saved choice keeps its meaning (spec 068, F1, F2).
+
 One place that knows the parts, their default and their order; the routes, the templates, the
 sections in Instellingen and their summaries all use it. The beeswarm belongs to Overzicht, but its
 choice is also in the section Evaluaties: one setting (spec 066, F6). Labels are Dutch: they are
@@ -15,21 +19,25 @@ S_OVERVIEW = "overview_parts"   # spec 066: a JSON list of the blocks of Overzic
 
 # (key, label in Instellingen, short label for the summary, on by default), in the order of the page
 PARTS = [   # Evaluaties (spec 065, F2, F3)
-    ("progress", "Voortgang (tabel met de voortgang per student)", "voortgang", False),
+    ("progress", "Voortgang (compacte tabel met voortgang per student)", "compacte tabel", False),
+    ("progress_detailed", "Voortgang (gedetailleerde tabel met voortgang per student, filters en groepering)",
+     "gedetailleerde tabel", False),   # spec 068, F2
     ("week_chart", "Evaluaties per week", "evaluaties per week", True),
     ("workload", "Werkvoorraad", "werkvoorraad", True),
     ("to_review", "Te beoordelen door mij", "te beoordelen door mij", True),
     ("colleague", "Te beoordelen door collega", "te beoordelen door collega", False),
 ]
 OVERVIEW_PARTS = [   # Overzicht (spec 066, F2, F3)
-    ("table", "Tabel met behaalde niveaus", "tabel", True),
+    ("compact", "Voortgang (compacte tabel met voortgang per student)", "compacte tabel", False),   # spec 068, F1
+    ("table", "Voortgang (gedetailleerde tabel met voortgang per student, filters en groepering)",
+     "gedetailleerde tabel", True),
     ("swarm", "Evaluaties per dag (beeswarm)", "evaluaties per dag", False),
     ("week_chart", "Evaluaties per week", "evaluaties per week", True),
 ]
 SWARM = ("swarm", "Beeswarm onder de tabel", "beeswarm op Overzicht", False)   # in the section Evaluaties (spec 066, F6)
 KEYS = [key for key, *_ in PARTS]
 OVERVIEW_KEYS = [key for key, *_ in OVERVIEW_PARTS]
-USES_WHO = ("progress", "week_chart", "colleague")   # spec 065, F4: the parts that follow the choice "wie"
+USES_WHO = ("progress", "progress_detailed", "week_chart", "colleague")   # spec 065, F4: the parts that follow the choice "wie"
 
 
 def _load(conn: sqlite3.Connection, setting: str, parts: list) -> set[str]:

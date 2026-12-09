@@ -158,6 +158,7 @@ De kolommen van het studentenoverzicht:
 
 - De **tien vaardigheden** (OC … RE) staan altijd vast, in de vaste volgorde. Ze zijn niet te bewerken of te verwijderen. Hun beschrijving is letterlijk de LEF-tekst ([vaardigheden-niveaus-LEF.md](vaardigheden-niveaus-LEF.md)). De waarde komt uit de evaluaties in Portflow.
 - **Eigen kolommen** kan de gebruiker toevoegen, bewerken, verplaatsen en verwijderen (pagina Kolommen, [spec 024](../features/024-keuzelijsten/spec.md)). Velden: code, naam, beschrijving, type (**percentage**, **vrije tekst** of **keuzelijst**). Het type ligt vast zodra de kolom bestaat. De gebruiker vult de waarde per student in de tabel in; bij een keuzelijst is dat één keuze uit de eigen lijst van de kolom.
+- Er zijn twee **voortgangstabellen**: de **compacte** (Evaluaties, Overzicht, studentpagina) en de **gedetailleerde** (Overzicht, Evaluaties; met filters en groepering). Per tabel kiest de gebruiker welke kolommen aan staan en in welke volgorde; de tien vaardigheden zijn daarin één kolom "Behaalde niveaus", altijd aan, en Student staat altijd vooraan ([spec 068](../features/068-voortgangstabellen-kiezen/spec.md)). De volgorde op de pagina Kolommen geldt voor de Studentenlijst.
 
 ## Keuzelijsten
 

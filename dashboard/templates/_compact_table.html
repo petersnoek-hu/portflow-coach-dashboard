@@ -1,19 +1,25 @@
 {% from "_guild_badge.html" import guild_badges %}
-{# The compact progress table (spec 029, F7-F11), on Evaluaties and on the page of one student
-   (spec 032, F2). Needs `blocks` (lists of rows per project). #}
+{# The compact progress table (spec 029, F7-F11), on Evaluaties, on Overzicht (spec 068, F4) and on
+   the page of one student (spec 032, F2). Needs `blocks` (lists of rows per project) and
+   `compact_columns` (spec 068, F7-F10: the columns that are on, in the user's order). #}
 {% from "_level_cell.html" import level_cell with context %}
+{% set cols = compact_columns %}
+{% set before = namespace(n=0, found=False) %}
+{% for col in cols %}{% if col.key == "levels" %}{% set before.found = True %}{% elif not before.found %}{% set before.n = before.n + 1 %}{% endif %}{% endfor %}
   <div class="table-scroll compact-table-wrap">
   <table class="student-table compact-table">
     <thead>
       <tr>
         <th scope="col" class="col-student">Student</th>
+        {% for col in cols %}
+        {% if col.key == "levels" %}
         {% for code in skills %}<th scope="col" class="col-skill cat-{{ skill_category[code] }}{% if requested and code in requested %} is-requested{% endif %}" title="{{ skill_names[code] }}{% if requested and code in requested %} · gevraagd in deze evaluatie{% endif %}">{{ code }}</th>{% endfor %}
-        <th scope="col">Gilde</th>
-        <th scope="col">Project</th>
-        <th scope="col" title="Semester">Sem</th>
-        <th scope="col">Rol</th>
-        <th scope="col">Coach</th>
-        <th scope="col">Gildemeester</th>
+        {% elif col.custom %}
+        <th scope="col" class="col-custom" title="{{ col.custom.name }}">{{ col.header }}</th>
+        {% else %}
+        <th scope="col"{% if col.header != col.label %} title="{{ col.label }}"{% endif %}>{{ col.header }}</th>
+        {% endif %}
+        {% endfor %}
       </tr>
     </thead>
     {% for block in blocks %}
@@ -26,13 +32,17 @@
           {% if row.squad_role %}<span class="role-label">{{ row.squad_role }}</span>{% endif %}
           <span class="live" data-live="mark-{{ row.id }}">{% if p.full_assessment %}<span class="mark-assessment">Assessment ingeleverd</span>{% endif %}</span>
         </th>
+        {% for col in cols %}{% set key = col.key %}
+        {% if key == "levels" %}
         {% for code in skills %}{{ level_cell(code, p.cells[code], row.id) }}{% endfor %}
-        <td>{{ guild_badges(row.guilds) }}</td>
-        <td>{{ row.squad or ("(Stage)" if row.stage_without_project else "–") }}</td>
-        <td>{{ row.semester or "–" }}</td>
-        <td>{% if row.squad_role %}<span title="{{ row.squad_role_description or '' }}">{{ row.squad_role }}</span>{% else %}–{% endif %}</td>
-        <td>{{ row.coach or "–" }}</td>
-        <td>{{ row.guild_master or "–" }}</td>
+        {% elif col.custom %}{% set value = row.custom_text.get(col.custom.id, "") %}
+        <td class="col-custom">{% if value %}{{ value }}{% if col.custom.type == "percentage" %}%{% endif %}{% else %}–{% endif %}</td>
+        {% elif key == "guild" %}<td>{{ guild_badges(row.guilds) }}</td>
+        {% elif key == "squad" %}<td>{{ row.squad or ("(Stage)" if row.stage_without_project else "–") }}</td>
+        {% elif key == "role" %}<td>{% if row.squad_role %}<span title="{{ row.squad_role_description or '' }}">{{ row.squad_role }}</span>{% else %}–{% endif %}</td>
+        {% else %}<td>{{ row[key] or "–" }}</td>
+        {% endif %}
+        {% endfor %}
       </tr>
       {% if show_self_assessment %}{# spec 059, F3-F4: only on the page of one student #}
       {% set a = self_assessment %}
@@ -42,6 +52,7 @@
           <span class="muted assessment-date">ingediend {{ a.submitted_text }}</span>
           {% else %}<span class="mark-assessment">Assessment</span>{% endif %}
         </th>
+        {% if before.n %}<td colspan="{{ before.n }}"></td>{% endif %}{# spec 068, F14: under the levels, wherever they are #}
         {% if a %}
         {% for code in skills %}{% set sk = a.skills[code] %}
         <td class="col-skill"><span class="level assessed-level assessment-level{% if sk.differs %} is-different{% endif %}" tabindex="0" title="{{ sk.tip }}" aria-label="{{ sk.tip }}">
@@ -51,7 +62,7 @@
         {% else %}
         <td colspan="{{ skills|length }}" class="muted assessment-empty">Nog geen zelfassessment ingeleverd</td>
         {% endif %}
-        <td colspan="6"></td>
+        {% if cols|length - 1 - before.n %}<td colspan="{{ cols|length - 1 - before.n }}"></td>{% endif %}
       </tr>
       {% endif %}
       {% endfor %}

@@ -11,6 +11,17 @@
 {% endmacro %}
 {# Spec 028, F7: on Overzicht the choice of students stays visible in the top row, also when compact. #}
 {% set who_on_top = active == "overview" %}
+{% if search_only %}{# spec 068, F5: the filters stand at the top of Overzicht; the table keeps searching #}
+  <div class="table-toolbar table-toolbar-search">
+    <div class="toolbar-top">
+    <span class="table-search-wrap">
+      <input type="search" class="table-search" id="table-search" placeholder="Zoek op naam, project of profiel"
+             aria-label="Zoek op naam, project of profiel" autocomplete="off">
+      <kbd class="kbd" aria-hidden="true">⌘K</kbd>
+    </span>
+    </div>
+  </div>
+{% else %}
   <form method="get" class="table-toolbar" id="table-filters">
     <input type="hidden" name="f" value="1">{# spec 023: the filters are a choice and are remembered #}
     <div class="toolbar-top">{# spec 028, F1: search and the Filters button form the top row, button on the right #}
@@ -21,7 +32,7 @@
       <kbd class="kbd" aria-hidden="true">⌘K</kbd>
     </span>
     {% endif %}
-    {% if who_on_top %}{{ who_select() }}{% endif %}
+    {% if who_on_top and not t.fixed_who %}{{ who_select() }}{% endif %}
     {# Spec 028: fold the filters away (F1), with the number of active filters (F4). #}
     <button class="button button-secondary filters-toggle" type="submit" form="filters-fold" name="stand"
             value="{{ 'uitgebreid' if t.compact else 'compact' }}" aria-expanded="{{ 'false' if t.compact else 'true' }}"
@@ -35,7 +46,7 @@
     {% include "_management_bar.html" %}
     {% endif %}
 
-    {% if not who_on_top %}{{ who_select() }}{% endif %}
+    {% if not who_on_top and not t.fixed_who %}{{ who_select() }}{% endif %}{# spec 068, F6: on Evaluaties the choice at the top applies #}
     <label class="select">
       <span class="visually-hidden">Semester</span>
       <select name="semester">
@@ -88,6 +99,7 @@
     {% if t.filtered %}<a class="filters-clear" href="?f=1">Filters wissen</a>{% endif %}{# spec 023, F4 #}
     {% if toolbar_action %}<a class="button button-primary toolbar-action" href="{{ toolbar_action.href }}">{{ toolbar_action.label }}</a>{% endif %}{# spec 002, F8 #}
   </form>
-  <form method="post" action="{{ url_for('pages.fold_filters', page=active if active in ('overview', 'students') else 'overview') }}" id="filters-fold" hidden>
+  <form method="post" action="{{ url_for('pages.fold_filters', page=active if active in ('overview', 'students', 'evaluations') else 'overview') }}" id="filters-fold" hidden>
     <input type="hidden" name="next" value="{{ request.full_path }}">
   </form>
+{% endif %}

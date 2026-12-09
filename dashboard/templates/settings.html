@@ -12,6 +12,33 @@
     <span class="setting-chevron" aria-hidden="true">›</span>
   </summary>
 {%- endmacro %}
+{# Spec 068, F8: the columns of one table, with a tick and arrows each; the same list in the
+   sections Overzicht and Evaluaties (one setting per table). Works without JavaScript. #}
+{% macro table_columns_form(kind, title, section) %}
+  <form method="post" action="{{ url_for('pages.save_table_columns', kind=kind) }}" class="settings-form table-columns-form" id="kolommen-{{ kind }}-{{ section }}">
+    <input type="hidden" name="sectie" value="{{ section }}">
+    <h3 class="setting-subtitle">{{ title }}</h3>
+    <p class="muted">Student staat altijd vooraan. Zet kolommen aan of uit en verplaats ze met de pijltjes. Dit geldt voor deze tabel op elke pagina.</p>
+    <ul class="column-order">
+      {% for col in table_column_lists[kind] %}
+      <li class="column-order-item">
+        <input type="hidden" name="volgorde" value="{{ col.key }}">
+        <label class="checkbox"><input type="checkbox" name="kolom" value="{{ col.key }}" {% if col.on %}checked{% endif %}{% if col.fixed %} disabled{% endif %}> {{ col.label }}{% if col.fixed %} <span class="muted">(altijd aan)</span>{% endif %}</label>
+        <span class="column-order-buttons">
+          <button class="icon-button" type="submit" name="verplaats" value="{{ col.key }}:-1" title="Naar voren" aria-label="{{ col.label }} naar voren" {% if loop.first %}disabled{% endif %}>↑</button>
+          <button class="icon-button" type="submit" name="verplaats" value="{{ col.key }}:1" title="Naar achteren" aria-label="{{ col.label }} naar achteren" {% if loop.last %}disabled{% endif %}>↓</button>
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    <div><button class="button button-secondary" type="submit">Opslaan</button>
+      {% if columns_saved == kind ~ "-" ~ section %}<span class="ai-ok" role="status">✓ Opgeslagen</span>{% endif %}</div>
+  </form>
+{% endmacro %}
+{% macro table_columns_forms(section) %}
+  {{ table_columns_form("compact", "Kolommen van de compacte tabel", section) }}
+  {{ table_columns_form("detailed", "Kolommen van de gedetailleerde tabel", section) }}
+{% endmacro %}
 {% macro opened(key) %}{% if key in sections.open %} open{% endif %}{% endmacro %}
 {% macro attention(key) %}{% if key in sections.attention %} needs-action{% endif %}{% endmacro %}
 
@@ -183,6 +210,7 @@
     <div><button class="button button-secondary" type="submit">Opslaan</button>
       {% if overview_saved %}<span class="ai-ok" role="status">✓ Opgeslagen</span>{% endif %}</div>
   </form>
+  {{ table_columns_forms("overzicht") }}
   </div>
 </details>
 
@@ -200,6 +228,7 @@
     <div><button class="button button-secondary" type="submit">Opslaan</button>
       {% if evaluations_saved %}<span class="ai-ok" role="status">✓ Opgeslagen</span>{% endif %}</div>
   </form>
+  {{ table_columns_forms("evaluaties") }}
   </div>
 </details>
 

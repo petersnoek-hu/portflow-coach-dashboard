@@ -20,22 +20,38 @@
 {% if student_count == 0 %}
 {% include "_empty_students.html" %}
 {% else %}
-{# Spec 066: the blocks the user switched on, in a fixed order: table, per day, per week. #}
-{% if not blocks %}
+{# Spec 066 and 068: the blocks the user switched on, in a fixed order: compact table, detailed
+   table, per day, per week. #}
+{% if not shown_blocks %}
 <section class="card">{# spec 066, F7 #}
   <p>Je hebt alle blokken uitgezet. Kies in <a href="{{ url_for('pages.settings') }}#overzicht">Instellingen › Overzicht</a> wat je hier wilt zien.</p>
 </section>
 {% else %}
-{% if "table" in blocks %}
-{% include "_student_table.html" %}
-{% else %}
-<section class="card overview-filters">{# spec 066, F4: the filters stay without the table #}
+{% set filters_on_top = "table" not in shown_blocks or "compact" in shown_blocks %}
+{% if filters_on_top %}
+<section class="card overview-filters">{# spec 066, F4; spec 068, F5: the filters above every block #}
   {% set filters_only = True %}{% include "_table_toolbar.html" %}
+  {% if "table" not in shown_blocks and "compact" not in shown_blocks and chart_student_ids is defined %}
   <span hidden data-refresh-students="{{ chart_student_ids|join(',') }}"></span>{# spec 066, F8 #}
+  {% endif %}
 </section>
 {% endif %}
-{% if "swarm" in blocks %}{% include "_swarm.html" %}{% endif %}{# spec 056 #}
-{% if "week_chart" in blocks %}
+{% if "compact" in shown_blocks %}
+<section class="card timeline-card" aria-labelledby="compact-title">{# spec 068, F4 #}
+  <h2 id="compact-title">Voortgang</h2>
+  {% if blocks %}
+  {% include "_compact_table.html" %}
+  <p class="compact-count muted">{{ compact_count }} student{{ "en" if compact_count != 1 }}</p>
+  {% else %}
+  <p class="timeline-empty">Geen studenten die aan deze filters voldoen.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% if "table" in shown_blocks %}
+{% set filters_only = False %}{% set search_only = filters_on_top %}{% include "_student_table.html" %}
+{% endif %}
+{% if "swarm" in shown_blocks %}{% include "_swarm.html" %}{% endif %}{# spec 056 #}
+{% if "week_chart" in shown_blocks %}
 <section class="card timeline-card" aria-labelledby="week-chart-title">{# spec 066, F5 #}
   <h2 id="week-chart-title">Evaluaties per week</h2>
   <p class="muted">{{ period }}{% if not period_saved %} (het lopende semester){% endif %},

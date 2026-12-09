@@ -523,7 +523,8 @@ const live = (() => {
 
   // F4, F5: hide a student, or show again. With "Alle studenten die ik niet heb verborgen"
   // the row disappears; with every other choice of who it is dimmed.
-  const who = document.querySelector("#table-filters select[name=wie]");
+  // Spec 068, F6: on Evaluaties the choice "wie" at the top of the page applies.
+  const who = document.querySelector("#table-filters select[name=wie], #timeline-who select[name=wie]");
   card.querySelectorAll(".hide-form").forEach((form) => {
     form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -1497,6 +1498,8 @@ const live = (() => {
   // (submit on change, no empty filters in the address, fold them away).
   const card = document.querySelector(".overview-filters");
   if (!card) return;
+  // Spec 068, F5: with the detailed table on the page, its script already handles these filters.
+  if (document.getElementById("student-table")) { card.querySelectorAll(".js-hide").forEach((el) => { el.hidden = true; }); return; }
   card.querySelectorAll(".js-hide").forEach((el) => { el.hidden = true; });
   const filters = document.getElementById("table-filters");
   filters?.addEventListener("change", (event) => {

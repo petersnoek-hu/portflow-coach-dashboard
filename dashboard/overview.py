@@ -566,7 +566,8 @@ def column_items(conn: sqlite3.Connection) -> dict[str, dict]:
 # Remembered filters (spec 023) ------------------------------------------------------------
 
 FILTER_KEYS = ("wie", "semester", "invulling", "project", "gilde", "aansporen", "groep")
-FILTER_PAGES = {"overview": "filters_overview", "students": "filters_students"}   # F2
+FILTER_PAGES = {"overview": "filters_overview", "students": "filters_students",   # F2
+                "evaluations": "filters_evaluations"}   # spec 068, F6: the detailed table on Evaluaties
 
 
 def filter_keys(conn: sqlite3.Connection) -> tuple[str, ...]:
@@ -596,7 +597,8 @@ def save_filters(conn: sqlite3.Connection, page: str, chosen: dict[str, str], de
 
 
 # Spec 028: the filters can be folded away; the state is kept per page, compact by default (F5).
-COMPACT_PAGES = {"overview": "filters_compact_overview", "students": "filters_compact_students"}
+COMPACT_PAGES = {"overview": "filters_compact_overview", "students": "filters_compact_students",
+                 "evaluations": "filters_compact_evaluations"}   # spec 068, F6
 
 
 def filters_compact(conn: sqlite3.Connection, page: str) -> bool:

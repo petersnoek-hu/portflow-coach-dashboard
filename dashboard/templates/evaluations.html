@@ -38,7 +38,7 @@
     </label>
     <button class="button button-secondary" type="submit" data-js-hide>Toon</button>
   </form>
-  {% if "progress" not in page_parts %}<span hidden data-refresh-students="{{ student_ids|join(',') }}"></span>{# spec 065, F6 #}{% endif %}
+  {% if "progress" not in page_parts and "progress_detailed" not in page_parts %}<span hidden data-refresh-students="{{ student_ids|join(',') }}"></span>{# spec 065, F6 #}{% endif %}
   {% endif %}
 </div>
 {% else %}
@@ -59,6 +59,9 @@
   <p class="timeline-empty">Geen studenten bij deze keuze.</p>
   {% endif %}
 </section>
+{% elif part == "progress_detailed" %}{# spec 068, F2, F6: the table of Overzicht, for the students of "wie" #}
+<h2 class="section-title" id="progress-detailed-title">Voortgang (gedetailleerd)</h2>
+{% include "_student_table.html" %}
 {% elif part == "week_chart" %}
 <section class="card timeline-card" aria-labelledby="week-chart-title">
   <h2 id="week-chart-title">Evaluaties per week</h2>
