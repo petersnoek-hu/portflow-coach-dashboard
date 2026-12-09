@@ -491,6 +491,16 @@ def _migrate_student_guilds(conn: sqlite3.Connection, student_columns: set[str])
 
 
 S_SIDEBAR_COLLAPSED = "sidebar_collapsed"   # spec 061, F6: "1" = collapsed
+S_SETTINGS_PLACE = "settings_menu_place"   # spec 069: where the menu item Instellingen is
+SETTINGS_PLACES = [("links", "in de linker navigatiekolom"), ("rechtsboven", "in het gebruikersmenu rechtsboven"),
+                   ("allebei", "allebei")]   # spec 069, F1; labels are Dutch: they are shown to the user
+SETTINGS_PLACE_DEFAULT = "rechtsboven"
+
+
+def settings_place(path: str) -> str:
+    """Spec 069, F1, F5: 'links', 'rechtsboven' or 'allebei'; absent or unknown = the default."""
+    value = get_setting(path, S_SETTINGS_PLACE)
+    return value if value in dict(SETTINGS_PLACES) else SETTINGS_PLACE_DEFAULT
 
 
 def get_setting(path: str, key: str, default: str | None = None) -> str | None:

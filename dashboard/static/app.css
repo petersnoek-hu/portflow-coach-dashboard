@@ -510,6 +510,9 @@ a { color: inherit; }
 
 /* Spec 068, F8: the columns of a table in Instellingen, with a tick and arrows each. */
 .setting-subtitle { margin: 0; font-size: 15px; font-weight: 600; }
+/* Spec 069: a group of round choices in a settings form. */
+.radio-group { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
+.radio-group legend { margin-bottom: 6px; padding: 0; font-weight: 600; font-size: 14px; }
 .column-order { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .column-order-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 4px 2px 0; border-bottom: 1px solid var(--border); }
 .column-order-item:last-child { border-bottom: 0; }

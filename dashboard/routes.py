@@ -64,8 +64,7 @@ PAGES = [
      "placeholder": None},
     {"endpoint": "settings", "path": "/instellingen", "label": "Instellingen", "icon": "sliders",
      "title": "Instellingen",
-     "placeholder": None,
-     "sidebar": False},   # spec 061, F1: in the user menu at the top right
+     "placeholder": None},   # spec 069: in the sidebar and/or the user menu, as the user chose
 ]
 # Spec 002, F17: the management pages sit in one collapsible group "Beheer", in this order.
 MENU_ORDER = ["overview", "evaluations", "notes",   # spec 058, F1: after Evaluaties, not under Beheer
@@ -126,6 +125,7 @@ def shell_context():
         "beta": current_app.extensions["updater"].beta(),                    # spec 020, B7
         "hide_names": hide_names.is_on(),                                    # spec 033
         "sidebar_collapsed": db.get_setting(current_app.config["DATABASE"], db.S_SIDEBAR_COLLAPSED) == "1",   # spec 061
+        "settings_place": db.settings_place(current_app.config["DATABASE"]),   # spec 069
         "browser_missing": browsers.dashboard_choice(current_app.config["DATABASE"]).missing,   # spec 045, F10
         "notes_on": note_data.enabled(get_db()),                             # spec 058, F17
     }
@@ -1080,8 +1080,9 @@ def settings_sections(args, portflow_state: str, browser_missing, update_availab
         "semesterperiode": bool(args.get("fout")),
         "ai-advies": args.get("model") == "ok" or args.get("laptop") == "ok",
         "notities": args.get("notities") == "ok",   # spec 058, F16
-        "overzicht": args.get("overzicht") == "ok",   # spec 066, F1
-        "evaluaties": args.get("evaluaties") == "ok",   # spec 065, F1
+        "overzicht": args.get("overzicht") == "ok" or args.get("kolommen", "").endswith("-overzicht"),   # spec 066, F1; 068
+        "evaluaties": args.get("evaluaties") == "ok" or args.get("kolommen", "").endswith("-evaluaties"),   # spec 065, F1; 068
+        "menu": args.get("menu") == "ok",   # spec 069, F4
         "versie": bool(args.get("versie")),
         "demodata": confirm == "demodata-verwijderen",
         "alles-verwijderen": confirm in ("alles-verwijderen", "alles-verwijderen-2") or bool(args.get("reset_fout")),
@@ -1113,6 +1114,7 @@ def settings():
         semester_saved=saved,
         semester_error=request.args.get("fout", ""),
         notes_summary=note_data.settings_summary(conn), notes_saved=request.args.get("notities") == "ok",   # spec 058, F16
+        settings_places=db.SETTINGS_PLACES, menu_saved=request.args.get("menu") == "ok",   # spec 069
         evaluation_parts=evaluations_layout.shown(conn), evaluation_part_choices=evaluations_layout.PARTS,   # spec 065
         evaluation_swarm=evaluations_layout.SWARM, evaluations_summary=evaluations_layout.summary(evaluations_layout.shown(conn)),
         evaluations_saved=request.args.get("evaluaties") == "ok",
@@ -1184,6 +1186,15 @@ def save_table_columns(kind: str):
     table_columns.save(get_db(), kind, request.form.getlist("kolom"), order)
     section = "evaluaties" if request.form.get("sectie") == "evaluaties" else "overzicht"
     return redirect(url_for("pages.settings", kolommen=f"{kind}-{section}") + f"#kolommen-{kind}-{section}")
+
+
+@bp.post("/instellingen/menu")
+def save_settings_place():
+    """Spec 069, F1, F4: where the menu item Instellingen is; an unknown value keeps the choice."""
+    place = request.form.get("plek", "")
+    if place in dict(db.SETTINGS_PLACES):
+        db.set_setting(current_app.config["DATABASE"], db.S_SETTINGS_PLACE, place)
+    return redirect(url_for("pages.settings", menu="ok") + "#menu")
 
 
 @bp.post("/instellingen/notities")

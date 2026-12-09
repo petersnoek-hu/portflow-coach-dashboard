@@ -21,6 +21,7 @@ Als **coach** of **gildemeester** wil ik de zijbalk kunnen inklappen tot alleen 
 
 - [x] **F1 – Instellingen in het gebruikersmenu.** "Instellingen" staat niet meer in de zijbalk, maar in het menu achter de avatar rechtsboven (spec 060, F2), boven "Namen verbergen". Op de pagina Instellingen is dat item gemarkeerd.
   - *Acceptatie:* gegeven elke pagina, dan staat Instellingen niet in de zijbalk; in het gebruikersmenu leidt "Instellingen" naar `/instellingen`.
+  - *Sinds 2026-12-09* is dit de standaard van een keuze: zie [spec 069](../069-plek-instellingen-kiezen/spec.md).
 - [x] **F2 – Knop linksonder.** Onderin de zijbalk staat een knop **"Inklappen"** (uitgeklapt) of een knop met alleen een pijl-icoon en de titel **"Uitklappen"** (ingeklapt).
   - *Acceptatie:* een klik wisselt tussen ingeklapt en uitgeklapt.
 - [x] **F3 – Ingeklapt: alleen icoontjes.** Ingeklapt is de zijbalk smal (ongeveer 72 px). Je ziet alleen de icoontjes van de menu-items en van Beheer, plus `>_` van het woordmerk. De labels en de pijl van Beheer zijn verborgen. De teller bij Evaluaties wordt een klein bolletje met het getal rechtsboven op het icoon, volledig zichtbaar (ook met twee cijfers). De content gebruikt de vrijgekomen breedte. De content heeft (ook uitgeklapt) geen maximale breedte meer: hij loopt tot de rechterrand, met links en rechts dezelfde marge.

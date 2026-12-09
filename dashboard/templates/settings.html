@@ -247,6 +247,23 @@
   </form>
   </div>
 </details>
+
+{# Spec 069: where the menu item Instellingen is. #}
+<details class="card setting" id="menu"{{ opened('menu') }}>
+  {{ head("menu", "Menu", "list", "Instellingen " ~ dict(settings_places)[settings_place]) }}
+  <div class="setting-body">
+  <form method="post" action="{{ url_for('pages.save_settings_place') }}" class="settings-form">
+    <fieldset class="radio-group">
+      <legend>Positie van menuitem Instellingen</legend>
+      {% for value, label in settings_places %}
+      <label class="checkbox"><input type="radio" name="plek" value="{{ value }}" {% if settings_place == value %}checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </fieldset>
+    <div><button class="button button-secondary" type="submit">Opslaan</button>
+      {% if menu_saved %}<span class="ai-ok" role="status">✓ Opgeslagen</span>{% endif %}</div>
+  </form>
+  </div>
+</details>
 </div>
 
 {# ---- AI ------------------------------------------------------------------------------------ #}

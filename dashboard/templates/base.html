@@ -31,8 +31,9 @@
       {%- endmacro %}
       {% set group_items = pages|selectattr("group")|list %}
       <ul class="nav">
-        {% for item in pages if item.sidebar is not sameas false %}{# spec 061, F1 #}
+        {% for item in pages %}
         {% if item.endpoint == "notes" and not notes_on %}{# spec 058, F17 #}
+        {% elif item.endpoint == "settings" and settings_place == "rechtsboven" %}{# spec 069, F2: only in the user menu #}
         {% elif not item.group %}
         <li>{{ nav_link(item) }}</li>
         {% elif item is sameas group_items[0] %}
@@ -90,8 +91,10 @@
         <summary aria-label="Gebruikersmenu"><span id="topbar-avatar">{% include "_topbar_avatar.html" %}</span></summary>
         <div class="user-menu-panel">
           <p class="user-menu-name" id="user-menu-name">{% include "_user_menu_name.html" %}</p>
-          {# Spec 061, F1: before in the sidebar. #}
+          {# Spec 061, F1; spec 069, F3: here unless the user chose the sidebar only. #}
+          {% if settings_place != "links" %}
           <a class="user-menu-item{% if active == 'settings' %} is-active{% endif %}" href="{{ url_for('pages.settings') }}"{% if active == 'settings' %} aria-current="page"{% endif %}>{{ icon("sliders") }}<span>Instellingen</span></a>
+          {% endif %}
           {# Spec 033: hide the names of students, for demonstrations and screenshots. #}
           <form method="post" action="{{ url_for('pages.toggle_names') }}">
             <input type="hidden" name="aan" value="{{ '0' if hide_names else '1' }}">
