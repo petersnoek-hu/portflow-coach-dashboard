@@ -63,6 +63,10 @@ class AdviceCase(PageCase):
         patcher = mock.patch.object(claude_ai, "ALLOWED_USERS", {name_key("Kees de Wit")})   # F22: fixture user may use Claude
         patcher.start(); self.addCleanup(patcher.stop)
 
+    def card(self, request_id=70):
+        """The tab AI-overzicht, as the evaluation page loads it after the page (spec 070, F1)."""
+        return self.client.get(f"/evaluaties/{request_id}/advies")
+
     def material(self, vision=True):
         return ai_advice.collect(self.conn, self.db_path, "token", 70, ai_advice.date.today(), vision=vision,
                                  detail=fake_detail, files=self.files)
@@ -331,7 +335,7 @@ class TestJobsAndPage(AdviceCase):
             self.assertEqual(self.client.post("/evaluaties/70/advies").status_code, 302)
             status = self.wait(self.app.extensions["ai_jobs"])
             self.assertEqual(status["state"], "done")
-            html = self.page().get_data(as_text=True)
+            html = self.card().get_data(as_text=True)
         self.assertNotIn("Lotte Bakker", fake.calls[0]["user"])                       # F3
         self.assertEqual(fake.calls[0]["schema"]["properties"]["vaardigheden"]["items"]["properties"]["code"]["enum"], ["PL", "BD"])
         self.assertEqual(len(fake.calls[0]["images"]), 1)
@@ -365,7 +369,7 @@ class TestJobsAndPage(AdviceCase):
 
     def test_not_ready_links_to_wizard(self):   # F10
         with FakeOllama(running=False):
-            html = self.page().get_data(as_text=True)
+            html = self.card().get_data(as_text=True)
         self.assertIn("Ollama is niet gevonden", html)
         self.assertIn('href="/instellingen/ai-advies"', html)
         self.assertNotIn("AI-overzicht vragen", html)
@@ -428,7 +432,7 @@ class TestWizard(AdviceCase):   # F11, F12
 class TestOverview(TestJobsAndPage):   # spec 067
     def test_no_own_judgment_first(self):   # F1
         with FakeOllama():
-            html = self.page().get_data(as_text=True)
+            html = self.card().get_data(as_text=True)
         self.assertNotIn("Jouw oordeel", html)
         self.assertNotIn('name="oordeel_', html)
         self.assertRegex(html, r'<button class="button" type="submit"\s+>Overzicht vragen')
@@ -463,11 +467,12 @@ class TestOverview(TestJobsAndPage):   # spec 067
     def test_called_ai_overview_everywhere(self):   # F4
         with FakeOllama():
             page = self.page().get_data(as_text=True)
+            card = self.card().get_data(as_text=True)
             settings = self.client.get("/instellingen").get_data(as_text=True)
             status = self.client.get("/instellingen/ollama").get_data(as_text=True)
             wizard = self.client.get("/instellingen/ai-advies").get_data(as_text=True)
         self.assertIn('data-tab="ai-advies">AI-overzicht</button>', page)
-        self.assertIn("Overzicht (AI)", page)
+        self.assertIn("Overzicht (AI)", card)
         self.assertIn("AI-overzicht", settings)
         self.assertIn("AI-overzicht instellen", wizard)
         for html in (page, settings, status, wizard):
@@ -494,7 +499,7 @@ class TestOverview(TestJobsAndPage):   # spec 067
                               (json.dumps(old), json.dumps({"Lotte Bakker": "Student"}),
                                json.dumps({"PL": {"level": 2, "text": "Plant."}})))
         with FakeOllama() as fake:
-            html = self.page().get_data(as_text=True)
+            html = self.card().get_data(as_text=True)
             self.client.post("/evaluaties/70/advies/vraag", data={"vraag": "Waarom?"})
             self.assertEqual(self.wait(self.app.extensions["ai_jobs"])["state"], "done")
         for text in ("advies: niveau 2", "jij: niveau 2", "Lotte Bakker plant.", "Nog te laten zien:", "Vergeleken met jouw oordeel:"):
@@ -518,13 +523,13 @@ class TestModelChoice(TestJobsAndPage):   # F14 (2026-11-24), F27, F28
             calls = []
             original = ollama.chat
             ollama.chat = lambda url, model, *a, **kw: calls.append(model) or original(url, model, *a, **kw)
-            html = self.page().get_data(as_text=True)
+            html = self.card().get_data(as_text=True)
             self.assertIn(f"Lokaal model · {ollama.DEFAULT_MODEL} (aangeraden)", html)
             self.assertIn("Lokaal model · gemma4:e4b", html)
             self.assertRegex(html, rf'<option value="lokaal:{ollama.DEFAULT_MODEL}"\s+selected>')
             self.client.post("/evaluaties/70/advies", data=dict(dienst="lokaal:gemma4:e4b"))
             self.wait(self.app.extensions["ai_jobs"])
-            html = self.page().get_data(as_text=True)
+            html = self.card().get_data(as_text=True)
         self.assertEqual(calls, ["gemma4:e4b"])
         self.assertEqual(ai_advice.saved(self.conn, 70)["model"], "gemma4:e4b")
         self.assertRegex(html, r'<option value="lokaal:gemma4:e4b"\s+selected>')   # the model of the advice
@@ -709,13 +714,13 @@ class TestChoiceAndPrompts(TestJobsAndPage):   # F14, F18, F19
         calls = []
         with FakeOllama(), mock.patch.object(claude_ai, "chat",
                                              lambda key, system, user, schema, **kw: calls.append((key, system, user)) or ANSWER):
-            html = self.page().get_data(as_text=True)
+            html = self.card().get_data(as_text=True)
             self.assertIn('<option value="lokaal:', html)
             self.assertIn('<option value="claude"', html)
             self.assertIn("(via internet)", html)
             self.client.post("/evaluaties/70/advies", data=dict(dienst="claude"))
             self.assertEqual(self.wait(self.app.extensions["ai_jobs"])["state"], "done")
-            html = self.page().get_data(as_text=True)
+            html = self.card().get_data(as_text=True)
         self.assertEqual(calls[0][0], "sk-ant-abc123456789")
         self.assertNotIn("Lotte Bakker", calls[0][2])
         self.assertIn("Claude (Anthropic, via internet)", html)
@@ -750,7 +755,7 @@ class TestDurationAndQuestions(TestJobsAndPage):   # F20, F21
         self.assertEqual(ai_advice.duration(72), "1 min 12 s")
         with FakeOllama() as fake:
             self.advice(fake)
-            html = self.page().get_data(as_text=True)
+            html = self.card().get_data(as_text=True)
         self.assertIn("het model deed er 0 s over", html)
 
     def test_follow_up_question_and_answer_are_kept(self):   # F21 acceptance
@@ -758,7 +763,7 @@ class TestDurationAndQuestions(TestJobsAndPage):   # F20, F21
             self.advice(fake)
             self.client.post("/evaluaties/70/advies/vraag", data={"vraag": "Waarom niet niveau 3 bij PL voor Lotte Bakker?"})
             self.assertEqual(self.wait(self.app.extensions["ai_jobs"])["state"], "done")
-            html = self.page().get_data(as_text=True)
+            html = self.card().get_data(as_text=True)
         follow_up = fake.calls[-1]
         self.assertIsNone(follow_up["schema"])                                     # free text
         self.assertEqual(follow_up["user"], fake.calls[0]["user"])                 # the same material
@@ -780,7 +785,7 @@ class TestDurationAndQuestions(TestJobsAndPage):   # F20, F21
             self.advice(fake)
             self.client.post("/evaluaties/70/advies/vraag", data={"vraag": "Waarom niet **3** bij PL?\n- sprint\n- <b>x</b>"})
             self.wait(self.app.extensions["ai_jobs"])
-            html = self.page().get_data(as_text=True)
+            html = self.card().get_data(as_text=True)
         self.assertIn("Waarom niet <strong>3</strong> bij PL?", html)
         self.assertIn("<ul><li>sprint</li><li>&lt;b&gt;x&lt;/b&gt;</li></ul>", html)
 
@@ -837,7 +842,7 @@ class TestRestoreNames(TestJobsAndPage):   # F23: remember the replacement and u
         with FakeOllama(answer=advice) as fake:
             self.client.post("/evaluaties/70/advies", data=dict(dienst="lokaal"))
             self.assertEqual(self.wait(self.app.extensions["ai_jobs"])["state"], "done")
-            html = self.page().get_data(as_text=True)
+            html = self.card().get_data(as_text=True)
         # What went to the AI used placeholders (no real names).
         self.assertNotIn("Lotte Bakker", fake.calls[0]["user"])
         # What is shown has the real names back; "de student" (generic) stays.
@@ -863,7 +868,7 @@ class TestRestoreNames(TestJobsAndPage):   # F23: remember the replacement and u
             with mock.patch.object(ollama_mod, "chat", lambda *a, **k: answer):
                 self.client.post("/evaluaties/70/advies/vraag", data={"vraag": "Wat kan Lotte Bakker nog doen?"})
                 self.assertEqual(self.wait(self.app.extensions["ai_jobs"])["state"], "done")
-            html = self.page().get_data(as_text=True)
+            html = self.card().get_data(as_text=True)
         # Shown: real names restored in the answer; the typed question keeps its real name.
         self.assertIn("Lotte Bakker kan bij Noor Smit navragen", html)
         self.assertIn("Wat kan Lotte Bakker nog doen?", html)
@@ -1084,6 +1089,6 @@ class TestRetryWithLess(TestJobsAndPage):   # F37, F38
         ai_advice.save(self.db_path, 70, "m", [], {"skills": 2, "evidence": 1, "files": 0, "earlier": 0, "feedback": 0,
                                                  "cut": 0, "names_only": [], "images_dropped": 3, "shortened": 2})
         with FakeOllama():
-            html = self.page().get_data(as_text=True)
+            html = self.card().get_data(as_text=True)
         self.assertIn("gingen 3 afbeeldingen niet mee", html)
         self.assertIn("gingen 2 eerdere beoordeling(en) of feedbackbericht(en) mee zonder tekst", html)

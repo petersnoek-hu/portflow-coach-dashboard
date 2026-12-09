@@ -1071,7 +1071,9 @@ const live = (() => {
 
   // Spec 050: a part of a page that waits for something slow (Instellingen: the state of Ollama) is loaded
   // after the page and replaces its placeholder; a link to an anchor in it (#ai-laptop) still lands there.
+  // Spec 070: also the tab AI-overzicht of the evaluation page, with its own message (data-load-error).
   document.querySelectorAll("[data-load-fragment]").forEach((placeholder) => {
+    const failed = placeholder.dataset.loadError || "De status kon niet worden opgehaald.";
     // Spec 053, F4: the summary in the head of the closed section comes with the fragment.
     const setting = placeholder.closest(".setting");
     const headSummary = setting && setting.querySelector("[data-ai-summary]");
@@ -1088,9 +1090,12 @@ const live = (() => {
         const target = window.location.hash && document.getElementById(window.location.hash.slice(1));
         if (target && fresh && fresh.contains(target)) openSetting(target);
       })
-      .catch(() => {
-        placeholder.innerHTML = '<p class="muted">De status kon niet worden opgehaald.</p>';   // F3
-        if (headSummary) headSummary.textContent = "De status kon niet worden opgehaald.";
+      .catch(() => {   // spec 050, F3; spec 070, F4
+        const message = document.createElement("p");
+        message.className = "muted";
+        message.textContent = failed;
+        placeholder.replaceChildren(message);
+        if (headSummary) headSummary.textContent = failed;
       });
   });
 

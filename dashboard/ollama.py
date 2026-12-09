@@ -153,7 +153,12 @@ def models(url: str) -> list[dict]:
 
 
 def has_model(url: str, model: str) -> bool:
-    names = {m["name"] for m in models(url)}
+    return model_in(models(url), model)
+
+
+def model_in(installed: list[dict], model: str) -> bool:
+    """Whether `model` is among `installed` (the answer of models()); "gemma4" also matches "gemma4:latest"."""
+    names = {m["name"] for m in installed}
     return model in names or (":" not in model and f"{model}:latest" in names)
 
 

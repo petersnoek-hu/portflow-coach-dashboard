@@ -11,7 +11,7 @@ from flask import Blueprint, abort, current_app, redirect, render_template, requ
 
 from . import (choices, columns as column_data, demo, guilds, overview as overview_data, portflow_link, projects, reset,
                requests_to_review, semesters as semester_data, staff, student_edit, student_intake, summary, timeline)
-from . import ai_routes, browsers, db, evidence, evidence_files, feedback, hide_names, markdown_text, paths
+from . import browsers, db, evidence, evidence_files, feedback, hide_names, markdown_text, paths
 from . import notes as note_data
 from . import evaluations_layout, review_drafts, table_columns, workload   # specs 065, 055, 057, 068
 from .portflow_fetch import AUTO_REFRESH_CHOICES, auto_refresh_setting   # spec 063, F7
@@ -546,17 +546,14 @@ def evaluation_page(request_id: int):
     if data is None:   # spec 039, F9
         return render_template("evaluation_page.html", page={"title": "Evaluatie niet gevonden", "label": "Evaluatie"},
                                active="evaluations", data=None), 404
-    context = {}
-    if data["skills"]:
-        context.update(ai_routes.card_context(conn, request_id))   # spec 040; spec 055, F4a: in its own tab
+    # Spec 070: the tab AI-overzicht (spec 055, F4a) is loaded after the page, so the page does not ask Ollama.
     r = data["request"]
     parent = {"title": r["student"],   # spec 039, F1: Evaluaties › <student> › <title>
               "href": url_for("pages.student_page", student_id=r["student_id"], van=came_from) if r["student_id"] else None}
     return render_template(
         "evaluation_page.html", page={"title": r["title"], "label": r["title"], "parent": parent},
         active=came_from, data=data, student_id=student_id, saved=request.args.get("bewaard") == "1",
-        mention_tabs=[{"id": eid, "label": label, "href": mention(eid, label)} for eid, label in data["mentions"]],
-        **context)
+        mention_tabs=[{"id": eid, "label": label, "href": mention(eid, label)} for eid, label in data["mentions"]])
 
 
 @bp.post("/evaluaties/<int:request_id>/concept")

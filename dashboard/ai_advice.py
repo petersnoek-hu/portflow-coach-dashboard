@@ -109,15 +109,18 @@ def parse_choice(key: str, database: str) -> tuple[str, str | None]:
     return service, None
 
 
-def available(database: str, user_name: str | None = None) -> list[dict]:
+def available(database: str, user_name: str | None = None, installed: list[dict] | None = None) -> list[dict]:
     """F14: the AIs that are set up, for the choice on the evaluation page: every language model in Ollama apart
-    (the default first), then Claude, only for the allowed Portflow user (F22)."""
+    (the default first), then Claude, only for the allowed Portflow user (F22). `installed`: the models Ollama
+    already gave (spec 070, F3), so it is not asked again; without it Ollama is asked."""
     result = []
     url, default = settings(database)
-    try:
-        names = [m["name"] for m in ollama.models(url)]
-    except ollama.OllamaError:
-        names = []
+    if installed is None:
+        try:
+            installed = ollama.models(url)
+        except ollama.OllamaError:
+            installed = []
+    names = [m["name"] for m in installed]
     for name in sorted(names, key=lambda n: (n != default, n)):
         result.append({"key": choice_key("lokaal", name), "label": f"Lokaal model · {model_label(name)}",
                        "external": False, "default": name == default})

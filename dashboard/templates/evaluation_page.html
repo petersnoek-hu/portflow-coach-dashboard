@@ -52,9 +52,14 @@
     {% endfor %}
   </div>
 
-  {# F4a: the AI advice as it is (spec 040), with its own "Jouw oordeel" #}
+  {# F4a: the AI overview (spec 040, 067). Spec 070, F1: loaded right after the page, so the page does not
+     wait for a stopped Ollama; F4: the message when that does not work. #}
   {% if data.skills %}
-  <div class="eval-tab-panel" data-tab-panel="ai-advies" role="tabpanel" hidden>{% include "_ai_advice.html" %}</div>
+  <div class="eval-tab-panel" data-tab-panel="ai-advies" role="tabpanel" hidden>
+    <div data-load-fragment="{{ url_for('ai.advice_card', request_id=r.id) }}" data-load-error="Het AI-overzicht kon niet worden geladen.">
+      <p class="muted">AI-overzicht laden…</p>
+    </div>
+  </div>
   {% endif %}
 
   {# F4: the mentioned evidence, fetched the first time its tab opens #}

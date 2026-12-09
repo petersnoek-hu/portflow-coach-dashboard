@@ -23,7 +23,8 @@ def _user() -> str | None:
 
 
 def readiness(database: str, timeout_ok: bool = True) -> dict:
-    """The state of Ollama and the model, for the wizard, Instellingen and the evaluation page."""
+    """The state of Ollama and the model, for the wizard, Instellingen and the evaluation page. Asks Ollama
+    once for its version and once for its models (spec 070, F3); a stopped Ollama costs one refused connection."""
     import time
     url, model = ai_advice.settings(database)
     state = {"url": url, "model": model, "version": None, "has_model": False, "models": [], "error": ""}
@@ -33,7 +34,7 @@ def readiness(database: str, timeout_ok: bool = True) -> dict:
         state["version"] = ollama.version(url)
         step = "modellen"
         state["models"] = ollama.models(url)
-        state["has_model"] = ollama.has_model(url, model)
+        state["has_model"] = ollama.model_in(state["models"], model)
     except ollama.OllamaError as error:
         state["error"] = error.message
         # Spec 042, F1, F2: what was asked, at which address, and what the system said.
@@ -261,14 +262,16 @@ def prompts_save():
 # The advice on the evaluation page -----------------------------------------------------------------
 
 def card_context(conn, request_id: int) -> dict:
-    """What the card needs (spec 040, F1-F10; spec 067)."""
+    """What the card needs (spec 040, F1-F10; spec 067). Spec 070: the evaluation page no longer builds it
+    itself but loads it after the page (GET /evaluaties/<id>/advies); Ollama is asked once (F3)."""
     database = _database()
     from datetime import date
     start, end, _ = semester_period(conn, date.today())
     data = evaluation_page.build(conn, request_id, date.today(), start, end)
     advice = ai_advice.saved(conn, request_id)
     job = current_app.extensions["ai_jobs"].status(request_id)
-    services = ai_advice.available(database, _user())
+    ready = readiness(database)   # writes the log (spec 042; spec 070, F5)
+    services = ai_advice.available(database, _user(), installed=ready["models"])
     # F14: the AI of a running or failed job, else the one of the advice, else the default model.
     if job and job.get("kind") == "advice" and job.get("choice"):
         chosen = job["choice"]
@@ -282,7 +285,7 @@ def card_context(conn, request_id: int) -> dict:
     import time
     progress = ai_advice.progress_view(job, time.time()) if job and job.get("state") == "running" else None   # F34
     return {"advice_request_id": request_id, "advice": advice, "advice_job": job, "advice_progress": progress,
-            "advice_ready": readiness(database), "advice_services": services, "advice_choice": chosen,
+            "advice_ready": ready, "advice_services": services, "advice_choice": chosen,
             "advice_counts": ai_advice.overview(data) if data else None, "advice_assessors": assessors,
             "max_images": ai_advice.MAX_IMAGES}
 
