@@ -4,6 +4,7 @@ import re
 import sqlite3
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import contextmanager
 from pathlib import Path
@@ -174,6 +175,23 @@ class TestStart(unittest.TestCase):
             sock.bind(("127.0.0.1", 0))
             sock.listen()
             self.assertFalse(port_is_free(sock.getsockname()[1]))
+
+    def test_port_free_while_a_closed_connection_waits(self):  # spec 020, U8 (melding 2026-12-09)
+        """The stopped dashboard closed an open tab's connection itself: that socket waits in
+        TIME_WAIT, nothing listens, and the new version must be able to start."""
+        import socket
+
+        server = socket.socket()
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+        port = server.getsockname()[1]
+        client = socket.create_connection(("127.0.0.1", port))
+        connection, _ = server.accept()
+        connection.close()   # the server closes first, so its side waits in TIME_WAIT
+        server.close()
+        time.sleep(0.2)
+        client.close()
+        self.assertTrue(port_is_free(port))
 
     def test_output_to_a_file_survives_windows_encoding(self):  # spec 020, U8 (melding 2026-12-07)
         """Started by the updater, output goes to dashboard.log; on Windows Python then writes cp1252,

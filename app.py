@@ -66,8 +66,17 @@ BANNER = r"""
 
 
 def port_is_free(port: int, host: str = HOST) -> bool:
-    """Return True if nothing is listening on host:port yet."""
+    """Return True if nothing is listening on host:port yet.
+
+    A connection the stopped dashboard closed itself (an open tab's live updates, spec 063) stays in
+    TIME_WAIT for about 30 s on macOS and Linux; without SO_REUSEADDR the bind below then fails, and
+    the updater saw "De nieuwe versie startte niet" (spec 020, U8; melding 2026-12-09). The web server
+    itself already reuses the address. A listening dashboard still blocks the bind, and the check
+    below still finds it. Not on Windows: there SO_REUSEADDR would let us bind over a listener, and
+    TIME_WAIT does not block a bind."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        if os.name != "nt":
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind((host, port))
         except OSError:
