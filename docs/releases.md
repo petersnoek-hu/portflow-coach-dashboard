@@ -6,10 +6,10 @@ Een nieuwe versie van het dashboard publiceren, zodat gebruikers hem kunnen inst
 
 Een tag `vX.Y.Z` pushen start de workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml):
 
-1. de tests op macOS en Windows; de versie in de code moet gelijk zijn aan de tag, en de releasenote `releases/vX.Y.Z.md` moet bestaan;
+1. de tests op macOS, Windows en Linux x86_64; de versie in de code moet gelijk zijn aan de tag, en de releasenote `releases/vX.Y.Z.md` moet bestaan;
 2. een zip van de code met de SHA-256-controlesom;
-3. de installatiescripts proberen op een schone Mac en een schone Windows-machine: installeren, starten, versie controleren, afsluiten, verwijderen;
-4. de release op GitHub met de bijlagen `portflow-coach-dashboard.zip`, `portflow-coach-dashboard.zip.sha256`, `install-macos.sh` en `install-windows.ps1`, en als tekst de releasenote met daaronder de installatieregels uit [`install/release-installatie.md`](../install/release-installatie.md). De app toont bij "Wat is er nieuw" alleen de releasenote.
+3. de installatiescripts proberen op schone Mac-, Windows- en Linux-machines: installeren, starten, versie controleren, afsluiten, verwijderen;
+4. de release op GitHub met de bijlagen `portflow-coach-dashboard.zip`, `portflow-coach-dashboard.zip.sha256`, `install-macos.sh`, `install-windows.ps1` en `install-linux.sh`, en als tekst de releasenote met daaronder de installatieregels uit [`install/release-installatie.md`](../install/release-installatie.md). De app toont bij "Wat is er nieuw" alleen de releasenote.
 
 Faalt een stap, dan komt er geen release. Herstel de fout, verwijder de tag (`git tag -d vX.Y.Z` en `git push origin :refs/tags/vX.Y.Z`) en begin opnieuw.
 
@@ -17,7 +17,7 @@ Gebruikers installeren altijd de nieuwste release via de vaste adressen `https:/
 
 ## Stappenplan
 
-1. **Klaar om te releasen?** De werkmap is schoon (`git status`), je staat op `main`, `main` is gelijk aan GitHub (`git pull`), en alle tests slagen (`python -m unittest`). Kijk ook of de workflow **Tests** voor de laatste commit groen is (`gh run list --workflow tests.yml --limit 1`): die draait de tests bij elke push naar `main` op macOS en Windows, zodat een fout die alleen op Windows optreedt niet pas bij de release opvalt.
+1. **Klaar om te releasen?** De werkmap is schoon (`git status`), je staat op `main`, `main` is gelijk aan GitHub (`git pull`), en alle tests slagen (`python -m unittest`). Kijk ook of de workflow **Tests** voor de laatste commit groen is (`gh run list --workflow tests.yml --limit 1`): die draait de tests bij elke push naar `main` op macOS, Windows en Linux, zodat fouten op die systemen meteen opvallen.
 2. **Wat is er veranderd?** Bekijk de commits sinds de vorige release (`git log --oneline vVORIGE..HEAD`) en de nieuwe regels in de logboeken van de specs (`git diff vVORIGE..HEAD -- features/`). Bij de eerste release is er geen vorige tag: neem dan alles.
 3. **Welk versienummer?** `MAJOR.MINOR.PATCH`:
    - **patch** (1.2.0 → 1.2.1): alleen fouten opgelost, niets nieuws;

@@ -6,7 +6,7 @@ Een dashboard voor coaches en gildemeesters van Open-ICT (Hogeschool Utrecht). H
 
 ## Installeren
 
-Je hebt **Chrome, Edge of Firefox** nodig om in te loggen bij Portflow; Python of andere programma's hoef je niet zelf te installeren. Bij de eerste installatie vraagt het script met welke browser je inlogt en in welke browser het dashboard opent; daarna wijzig je dat in **Instellingen › Browsers**.
+Je hebt **Chrome, Edge of Firefox** nodig om in te loggen bij Portflow; Python of andere programma's hoef je niet zelf te installeren. Bij de eerste installatie vraagt het script met welke browser je inlogt en in welke browser het dashboard opent; daarna wijzig je dat in **Instellingen › Browsers**. Op Linux is `curl` nodig voor de installatieregel; het script meldt het als `unzip` of `sha256sum` ontbreekt.
 
 **macOS:** open *Terminal* (via Spotlight: ⌘-spatie, typ "Terminal"), plak deze regel en druk op Enter:
 
@@ -20,12 +20,18 @@ curl -fsSL https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/la
 irm https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/latest/download/install-windows.ps1 | iex
 ```
 
-Het script zet het dashboard in je eigen gebruikersmap (je hebt geen beheerdersrechten nodig), maakt een snelkoppeling en opent het dashboard. De eerste keer downloadt het ongeveer 100 MB. Daarna open je het dashboard met de snelkoppeling: op macOS **Portflow coach dashboard** in de map Apps in je thuismap (sleep het naar het Dock), op Windows in het Startmenu en op het bureaublad. Stoppen doe je via je naam onderin de zijbalk: **Dashboard afsluiten**.
+**Linux (x86_64 met XDG-bureaubladomgeving):** open een Terminal, plak deze regel en druk op Enter:
+
+```bash
+curl -fsSL https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/latest/download/install-linux.sh | sh
+```
+
+Het script zet het dashboard in je eigen gebruikersmap (je hebt geen beheerdersrechten nodig), maakt een snelkoppeling en opent het dashboard. De eerste keer downloadt het ongeveer 100 MB. Daarna open je het dashboard met de snelkoppeling: op macOS **Portflow coach dashboard** in de map Apps in je thuismap (sleep het naar het Dock), op Windows in het Startmenu en op het bureaublad, en op Linux in het toepassingenmenu. Stoppen doe je via je naam onderin de zijbalk: **Dashboard afsluiten**.
 
 - **Nieuwe versie:** het dashboard meldt het zelf; klik op **Nu bijwerken**. Je gegevens blijven staan.
 - **Opnieuw installeren of herstellen:** voer dezelfde regel nog een keer uit.
-- **Verwijderen:** op macOS `curl -fsSL https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/latest/download/install-macos.sh | sh -s -- --verwijderen`; op Windows `& ([scriptblock]::Create((irm https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/latest/download/install-windows.ps1))) --verwijderen`. Het script vraagt of je ook je gegevens wilt verwijderen.
-- **Je gegevens** (database, Portflow-verbinding) staan in `~/Library/Application Support/Portflow coach dashboard/data/` (macOS) of `%LOCALAPPDATA%\Portflow coach dashboard\data\` (Windows). Gebruikte je het dashboard al vanuit een gekloonde map, dan biedt het script aan die gegevens over te nemen.
+- **Verwijderen:** op macOS `curl -fsSL https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/latest/download/install-macos.sh | sh -s -- --verwijderen`; op Windows `& ([scriptblock]::Create((irm https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/latest/download/install-windows.ps1))) --verwijderen`; op Linux `curl -fsSL https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/latest/download/install-linux.sh | sh -s -- --verwijderen`. Het script vraagt of je ook je gegevens wilt verwijderen.
+- **Je gegevens** (database, Portflow-verbinding) staan in `~/Library/Application Support/Portflow coach dashboard/data/` (macOS), `%LOCALAPPDATA%\Portflow coach dashboard\data\` (Windows) of `${XDG_DATA_HOME:-~/.local/share}/Portflow coach dashboard/data/` (Linux). Gebruikte je het dashboard al vanuit een gekloonde map, dan biedt het script aan die gegevens over te nemen.
 
 ## Ontwikkelen
 

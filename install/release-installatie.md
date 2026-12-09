@@ -18,4 +18,10 @@ curl -fsSL https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/la
 irm https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/latest/download/install-windows.ps1 | iex
 ```
 
-Daarna open je het dashboard met de snelkoppeling: op macOS **Portflow coach dashboard** in de map Apps in je thuismap, op Windows in het Startmenu en op het bureaublad. Meer uitleg, ook over verwijderen, staat in de [README](https://github.com/petersnoek-hu/portflow-coach-dashboard#installeren).
+**Linux (x86_64 met XDG-bureaubladomgeving):** open een Terminal, plak deze regel en druk op Enter:
+
+```
+curl -fsSL https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/latest/download/install-linux.sh | sh
+```
+
+Daarna open je het dashboard met de snelkoppeling: op macOS **Portflow coach dashboard** in de map Apps in je thuismap, op Windows in het Startmenu en op het bureaublad, op Linux in het toepassingenmenu. Meer uitleg, ook over verwijderen, staat in de [README](https://github.com/petersnoek-hu/portflow-coach-dashboard#installeren).

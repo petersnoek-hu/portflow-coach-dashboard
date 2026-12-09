@@ -5,12 +5,12 @@
 
 ## Doel
 
-Als **coach** of **gildemeester** zonder technische kennis wil ik het dashboard op Windows of macOS installeren en openen zoals elk ander programma, zodat ik overzicht krijg zonder zelf Python, een pad of pakketten te hoeven installeren ([soorten gebruik](../../docs/begrippen.md#soorten-gebruik)). Als er een nieuwe versie op GitHub staat, wil ik dat horen en hem met één klik kunnen installeren.
+Als **coach** of **gildemeester** zonder technische kennis wil ik het dashboard op Windows, macOS of Linux installeren en openen zoals elk ander programma, zodat ik overzicht krijg zonder zelf Python, een pad of pakketten te hoeven installeren ([soorten gebruik](../../docs/begrippen.md#soorten-gebruik)). Als er een nieuwe versie op GitHub staat, wil ik dat horen en hem met één klik kunnen installeren.
 
 Het stappenplan van de gebruiker:
 
 1. Op de GitHub-pagina bij **Releases** de installatie-instructie voor zijn besturingssysteem volgen.
-2. Het dashboard openen met een **snelkoppeling** (Startmenu en bureaublad op Windows, Programma's en Dock op macOS).
+2. Het dashboard openen met een **snelkoppeling** (Startmenu en bureaublad op Windows, Programma's en Dock op macOS, toepassingenmenu op Linux).
 3. Chrome opent, de gebruiker logt in bij Portflow en het Chrome-venster sluit weer ([spec 003](../003-portflow-verbinden/spec.md)).
 4. De app opent met de gedeelde studenten ([spec 019](../019-eenvoudige-start/spec.md)).
 5. Later: de app meldt een nieuwe versie; één klik werkt hem bij, de gegevens blijven staan.
@@ -39,8 +39,8 @@ Clonen met git, venv en `requirements.txt` blijft bestaan voor ontwikkelaars ([a
 
 - [x] **R1 – Versienummer.** De app heeft één versienummer (`MAJOR.MINOR.PATCH`, bijvoorbeeld `1.2.0`) op één plek in de code. De release op GitHub heeft de tag `v1.2.0` en Nederlandse release-notes ("Wat is er nieuw"). De app toont zijn versie onderaan Instellingen.
   - *Acceptatie:* na het installeren van release `v1.2.0` staat in Instellingen "Versie 1.2.0".
-- [x] **R2 – Release maken.** Een tag `vX.Y.Z` pushen start een GitHub Actions-workflow die de tests draait op macOS en Windows en de release aanmaakt met als bijlagen: de code als zip, `install-macos.sh`, `install-windows.ps1` en een bestand met de SHA-256-controlesom van de zip. Faalt een test, dan komt er geen release.
-  - *Acceptatie:* `git tag v1.2.0 && git push --tags` levert binnen enkele minuten een release met de vier bijlagen op.
+- [ ] **R2 – Release maken.** Een tag `vX.Y.Z` pushen start een GitHub Actions-workflow die de tests draait op macOS, Windows en Linux x86_64 en de release aanmaakt met als bijlagen: de code als zip, `install-macos.sh`, `install-windows.ps1`, `install-linux.sh` en een bestand met de SHA-256-controlesom van de zip. Faalt een test, dan komt er geen release.
+  - *Acceptatie:* `git tag v1.2.0 && git push --tags` levert binnen enkele minuten een release met vijf bijlagen op.
 - [x] **R3 – Vaste adressen.** De installatiescripts zijn altijd te vinden op `https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/latest/download/<bestand>`, zodat de instructie in de README en op de releasepagina niet per versie verandert.
 - [x] **R4 – Release met Claude Code.** In de repository staat een Claude Code-skill **`/release`** die een release voor de beheerder voorbereidt en, na zijn akkoord, publiceert. De skill:
   1. controleert dat de werkmap schoon is, op `main` staat en dat alle tests slagen;
@@ -58,28 +58,30 @@ Clonen met git, venv en `requirements.txt` blijft bestaan voor ontwikkelaars ([a
 - [x] **I1 – Eén regel.** De README en elke releasepagina tonen per besturingssysteem één regel om te kopiëren, met een korte uitleg in gewone taal ("Open Terminal, plak deze regel en druk op Enter"):
   - macOS (Terminal): `curl -fsSL https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/latest/download/install-macos.sh | sh`
   - Windows (PowerShell): `irm https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/latest/download/install-windows.ps1 | iex`
-  - *Acceptatie:* op een schone Mac en een schone Windows-laptop zonder Python is het dashboard na het plakken van die ene regel geïnstalleerd en geopend.
-- [x] **I2 – Wat het script doet.** Zonder beheerdersrechten, en met een korte Nederlandse melding per stap:
-  1. Controleert of Chrome, Edge of Firefox geïnstalleerd is; zo niet, dan stopt het met de links naar de downloadpagina's ([spec 045](../045-browserkeuze/spec.md), F13). Bij een eerste installatie vraagt het daarna één keer welke browsers het dashboard gebruikt (spec 045, F3).
-  2. Installeert uv in de gebruikersmap, als dat er nog niet is.
-  3. Downloadt de nieuwste release (zip), controleert de controlesom en pakt hem uit in de programmamap (I3).
-  4. Laat uv een eigen Python en de pakketten uit de lockfile installeren.
-  5. Maakt de snelkoppeling (I4).
-  6. Start de app.
-  - *Acceptatie:* zonder internet of zonder Chrome stopt het script met een begrijpelijke melding en blijft er geen halve installatie achter.
+  - Linux (Terminal, x86_64 met XDG-bureaubladomgeving): `curl -fsSL https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/latest/download/install-linux.sh | sh`
+  - *Acceptatie:* op een schone Mac, Windows-laptop en ondersteunde Linux-desktop zonder Python is het dashboard na het plakken van de juiste regel geïnstalleerd en geopend.
+- [ ] **I2 – Wat het script doet.** Zonder beheerdersrechten, en met een korte Nederlandse melding per stap:
+  1. Controleert of Chrome, Edge of Firefox geïnstalleerd is; zo niet, dan noemt het welke browsers ontbreken en toont het de browserdownloadlinks ([spec 045](../045-browserkeuze/spec.md), F13). Bij een eerste installatie vraagt het daarna één keer welke browsers het dashboard gebruikt (spec 045, F3).
+  2. Op Linux is `curl` nodig om de installatieregel uit te voeren. Het script controleert vooraf of `unzip` en `sha256sum` beschikbaar zijn; ontbrekende opdrachten leiden tot een melding met installatie-instructies. Het script installeert zelf geen systeemsoftware.
+  3. Installeert uv in de gebruikersmap, als dat er nog niet is.
+  4. Downloadt de nieuwste release (zip), controleert de controlesom en pakt hem uit in de programmamap (I3).
+  5. Laat uv een eigen Python en de pakketten uit de lockfile installeren.
+  6. Maakt de snelkoppeling (I4).
+  7. Start de app.
+  - *Acceptatie:* zonder internet, zonder een vereiste browser of zonder een Linux-systeemopdracht stopt het script met een begrijpelijke melding, met browserdownloadlinks en zonder een halve eerste installatie achter te laten.
 - [x] **I3 – Vaste mappen.** Programma en gegevens staan gescheiden, zodat bijwerken de gegevens niet raakt:
 
-  | | macOS | Windows |
-  |---|---|---|
-  | Programma | `~/Library/Application Support/Portflow coach dashboard/app/` | `%LOCALAPPDATA%\Portflow coach dashboard\app\` |
-  | Gegevens (database, browserprofiel, reservekopieën) | `~/Library/Application Support/Portflow coach dashboard/data/` | `%LOCALAPPDATA%\Portflow coach dashboard\data\` |
+  | | macOS | Windows | Linux |
+  |---|---|---|---|
+  | Programma | `~/Library/Application Support/Portflow coach dashboard/app/` | `%LOCALAPPDATA%\Portflow coach dashboard\app\` | `${XDG_DATA_HOME:-~/.local/share}/Portflow coach dashboard/app/` |
+  | Gegevens (database, browserprofiel, reservekopieën) | `~/Library/Application Support/Portflow coach dashboard/data/` | `%LOCALAPPDATA%\Portflow coach dashboard\data\` | `${XDG_DATA_HOME:-~/.local/share}/Portflow coach dashboard/data/` |
 
   Vanuit een git-checkout blijft de app `data/` naast de code gebruiken. Vindt het script bij de eerste installatie een git-checkout met gegevens, of geeft de gebruiker er een op, dan biedt het aan die `data/` over te nemen (een kopie; het origineel blijft staan).
-- [x] **I4 – Snelkoppeling.** macOS: een app **"Portflow coach dashboard"** in `~/Applications`, met het `>_`-icoon, vast te zetten in het Dock. Windows: een snelkoppeling met dat icoon in het **Startmenu** en op het **bureaublad**. Een klik start de app **zonder terminalvenster** en opent het dashboard in de standaardbrowser. Draait de app al, dan opent alleen het dashboard.
-  - *Acceptatie:* twee keer klikken geeft twee browsertabbladen en één draaiende app, geen foutmelding over een bezette poort.
+- [x] **I4 – Snelkoppeling.** macOS: een app **"Portflow coach dashboard"** in `~/Applications`, met het `>_`-icoon, vast te zetten in het Dock. Windows: een snelkoppeling met dat icoon in het **Startmenu** en op het **bureaublad**. Linux: een gebruikerslokale `.desktop`-starter met PNG-icoon in het **toepassingenmenu**, zonder bureaubladsnelkoppeling. Een klik start de app **zonder terminalvenster** en opent het dashboard in de standaardbrowser. Draait de app al, dan opent alleen het dashboard.
+  - *Acceptatie:* op elk ondersteund besturingssysteem start de snelkoppeling het dashboard; twee keer klikken geeft twee browsertabbladen en één draaiende app, geen foutmelding over een bezette poort.
 - [x] **I5 – Afsluiten.** In het gebruikersmenu (onderin de zijbalk) staat **"Dashboard afsluiten"**; dat stopt de app en toont "Het dashboard is gestopt. Open het weer met de snelkoppeling."
 - [x] **I6 – Nog een keer installeren.** Het script opnieuw uitvoeren werkt de installatie bij (zoals U3) en raakt de gegevens niet.
-- [x] **I7 – Verwijderen.** Het script met `--verwijderen` (macOS: `… | sh -s -- --verwijderen`; Windows: `& ([scriptblock]::Create((irm …))) --verwijderen`, omdat `irm | iex` geen argumenten doorgeeft) haalt het programma en de snelkoppeling weg. De gegevens blijven staan, tenzij de gebruiker op de vraag "Ook je gegevens verwijderen?" ja antwoordt.
+- [x] **I7 – Verwijderen.** Het script met `--verwijderen` (macOS: `… | sh -s -- --verwijderen`; Windows: `& ([scriptblock]::Create((irm …))) --verwijderen`, omdat `irm | iex` geen argumenten doorgeeft; Linux: `… | sh -s -- --verwijderen`) haalt het programma en de snelkoppeling weg. De gegevens blijven staan, tenzij de gebruiker op de vraag "Ook je gegevens verwijderen?" ja antwoordt.
 - [x] **I8 – Logboek.** Elk installatiescript (ook bij bijwerken en `--verwijderen`) schrijft een logboek **`install.log`** in de map waar de gebruiker het commando gaf. Kan het daar niet schrijven, dan in de thuismap (`~/install.log`, `%USERPROFILE%\install.log`). Bestaat het bestand al, dan komen de nieuwe regels onderaan, met een kop per keer dat het script draait. Elke regel heeft de **datum, tijd en het huidige pad**. Het logboek bevat:
   - de kop: datum, besturingssysteem en versie, het script en de gebruikte mappen;
   - elke uitgevoerde opdracht met zijn volledige uitvoer en de afloop (exitcode);
@@ -172,7 +174,7 @@ Voor wie een wijziging wil proberen die nog geen release is (bijvoorbeeld een co
 
 ### Buiten scope
 
-- Een ondertekend programma (aanpak B), Linux, Homebrew of de Microsoft Store.
+- Een ondertekend programma (aanpak B), Homebrew of de Microsoft Store.
 - Chrome automatisch installeren.
 - Een gedeelde server of webversie: het dashboard blijft lokaal ([architectuur.md](../../docs/architectuur.md#beslissingen)).
 - Teruggaan naar een oudere **release** vanuit de app (kan met het script en een versienummer, later). Een oudere commit kiezen als beta (B1) kan wel.
@@ -193,7 +195,10 @@ Geen eigen ontwerp. De updatebalk lijkt op de demobanner ([design-system.md](../
 - Dependencies blijven Flask en Playwright ([architectuur.md](../../docs/architectuur.md#techstack)); `requests` is niet nodig (de app gebruikt `urllib`). uv is alleen een installatiehulpmiddel, geen dependency van de app. Voor uv komt een `pyproject.toml` met lockfile (`uv.lock`) naast `requirements.txt`.
 - Playwright gebruikt de geïnstalleerde Chrome of Edge (`channel="chrome"`, `channel="msedge"`), en Firefox loopt via WebDriver BiDi ([spec 045](../045-browserkeuze/spec.md)), dus het script hoeft geen browser te downloaden (`playwright install` is niet nodig).
 - De app herkent een installatie aan het bestand `app/.installed` dat het script schrijft (met het pad van uv), en gebruikt dan `<root>/data`; zonder dat bestand blijft het `data/` naast de code. `PORTFLOW_DASHBOARD_DATA` kan de gegevensmap omzetten. Python en de pakketten staan in `<root>/venv`, los van de code, zodat bijwerken alleen `app/` vervangt.
-- Starten zonder terminalvenster: op Windows met `pythonw.exe`, op macOS via de kleine app uit I4.
+- Op Linux staan programma, Python en gegevens onder `${XDG_DATA_HOME:-~/.local/share}/Portflow coach dashboard/`. De installer ondersteunt x86_64 met een XDG-bureaubladomgeving, gebruikt geen `sudo` en installeert geen systeempakketten.
+- De Linux-installatieregel vereist `curl`; de Linux-installer controleert vooraf `unzip` en `sha256sum` en stopt met een korte installatie-instructie als een van die opdrachten ontbreekt.
+- De Linux-starter is een gebruikerslokale `.desktop`-file in de XDG-toepassingenmap (`${XDG_DATA_HOME:-~/.local/share}/applications/`) en gebruikt een PNG-icoon in de XDG-iconmap.
+- Starten zonder terminalvenster: op Windows met `pythonw.exe`, op macOS via de kleine app uit I4 en op Linux via de `.desktop`-starter.
 - De scripts staan in de repository (bijvoorbeeld `install/`) en hebben tests waar dat kan (bijvoorbeeld een droge run).
 - Testen op echte laptops: een schone Mac, een schone Windows-laptop en een beheerde HU-laptop.
 
@@ -253,6 +258,7 @@ Geen eigen ontwerp. De updatebalk lijkt op de demobanner ([design-system.md](../
 - 2026-11-30 – U8 toegevoegd en gebouwd na de melding van een collega: na het bijwerken van 0.14 naar 0.16 gaf de browser "127.0.0.1 refused to connect". Tussen die versies is aan het bijwerken niets veranderd en de databasemigratie werkt, maar `update_swap.py` startte de nieuwe versie zonder te controleren of die ook antwoordt; stopte die meteen, dan bleef er geen dashboard draaien. Nu wacht het hulpscript tot 2 minuten op `/versie` en zet het anders de oude versie terug (`app-mislukt`, pakketten terug, laatste regels van `dashboard.log` in `bijwerken.log`). Tests in `tests/test_install.py`. Werkt pas bij updates vanaf de eerstvolgende release, omdat het hulpscript uit de geïnstalleerde versie komt. Nog niet geprobeerd op een echte installatie of op Windows
 - 2026-11-30 – spec 045: I2.1 controleert op Chrome, Edge of Firefox in plaats van alleen Chrome; bij een eerste installatie twee vragen over de browsers (`browserkeuze.json`); het opruimen van vergrendelingen en het stoppen van processen geldt voor alle inlogbrowsers
 - 2026-11-30 – I13 opgelost met PR #6 (tokencontrole via `GET /capabilities`); bevestigd door de gebruiker. Status klaar. Nog niet geprobeerd: een echte beta-installatie (B1–B8) en U8 op een echte installatie en op Windows
+- 2026-12-03 – Linux-installatie toegevoegd aan spec 020 in plaats van een aparte spec. Gekozen: x86_64 met XDG-bureaubladomgeving, geen sudo/pakketbeheer en `.desktop`-starter in het toepassingenmenu met PNG-icoon. Browserdownloadlinks blijven onderdeel van de meldingen. I1, I3, I4, I6, I7 en I8 lokaal getest; I2 en R2 vragen nog volledige controle op de Linux-runner.
 - 2026-12-07 – gemeld door een collega op Windows: bijwerken mislukte met "De nieuwe versie startte niet" (U8 zette de oude versie terug, zoals bedoeld). Oorzaak: het hulpscript start het dashboard met de uitvoer naar `dashboard.log`; Python schrijft die op Windows dan als cp1252, en de regel `print(f"  → {url}")` in `app.py` stopte met een `UnicodeEncodeError`. Starten via de snelkoppeling (`pythonw`, geen uitvoer) liep wel goed, via `log_without_terminal` in UTF-8. Ook de teruggezette oude versie stopt om die reden, dus na de mislukte update draaide er geen dashboard; de snelkoppeling start het weer. Waarschijnlijk was dit ook de oorzaak van de melding van 2026-11-30. Hersteld op twee plekken: `app.py` zet de uitvoer altijd op UTF-8 (`reconfigure`, onbekende tekens worden `?`); dit werkt al bij de eerstvolgende update, omdat het oude hulpscript de nieuwe `app.py` start. En `update_swap.py` start het dashboard met `PYTHONUTF8=1`; dat werkt pas vanaf de update ná de versie die het bevat (het hulpscript van de geïnstalleerde versie draait). Tests in `tests/test_app.py` (Windows-codering nagebootst met `PYTHONIOENCODING=cp1252`; faalt zonder de reparatie met dezelfde fout) en `tests/test_install.py`. Nog niet op een echte Windows-installatie geprobeerd
 - 2026-12-07 – U9 toegevoegd op verzoek van de gebruiker, na de melding van die dag: wanneer bijwerken mislukt, toont de pagina hoe je de nieuwste versie met de installatieregel installeert (I6). Drie open vragen; nog niet gebouwd
 - 2026-12-07 – open vragen van U9 beantwoord door de gebruiker: bij elke mislukte update, ook in het blok "reageert al een paar minuten niet", en de regel met Kopiëren. Status uitgewerkt (U9 nog niet gebouwd)

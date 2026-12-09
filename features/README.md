@@ -112,7 +112,7 @@ Wijkt de bouw af van de spec? Dan wordt eerst de spec aangepast.
 | 042 | [Logboek van het AI-advies](042-ai-logboek/spec.md) | `klaar` |
 | 043 | [Opmerkingen bij bewijsstukken](043-opmerkingen-bewijsstukken/spec.md) | `klaar` |
 | 044 | [Kleurschema van de niveaulabels](044-kleurschema-niveaulabels/spec.md) | `klaar` |
-| 045 | [Browserkeuze voor inloggen en dashboard](045-browserkeuze/spec.md) | `klaar` (F14 en Windows niet echt getest) |
+| 045 | [Browserkeuze voor inloggen en dashboard](045-browserkeuze/spec.md) | `in bouw` (gebouwd, ook browserkeuze op Linux; F14 en Windows nog niet echt getest) |
 | 046 | [Ingediend bij mij of bij een collega](046-ingediend-bij-collega/spec.md) | `klaar` |
 | 047 | [Sneller verversen: alleen ophalen wat veranderd is](047-sneller-verversen/spec.md) | `klaar` (op basis van pull request #2 van Morris) |
 | 048 | [Gildekleuren van LEF en gildebadges](048-gildekleuren-lef/spec.md) | `klaar` (op basis van pull request #2 van Morris) |

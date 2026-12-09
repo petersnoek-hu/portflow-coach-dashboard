@@ -60,11 +60,11 @@ releases/              ← releasenotes per versie (docs/releases.md)
 
 **Gegevensmap** (`dashboard/paths.py`, spec 020, I3): in een git-checkout `data/` naast de code. Een geïnstalleerd dashboard heeft programma, Python en gegevens apart, zodat bijwerken alleen `app/` vervangt:
 
-| | macOS | Windows |
-|---|---|---|
-| Programma | `~/Library/Application Support/Portflow coach dashboard/app/` | `%LOCALAPPDATA%\Portflow coach dashboard\app\` |
-| Python en pakketten | `…/venv/` | `…\venv\` |
-| Gegevens | `…/data/` | `…\data\` |
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Programma | `~/Library/Application Support/Portflow coach dashboard/app/` | `%LOCALAPPDATA%\Portflow coach dashboard\app\` | `${XDG_DATA_HOME:-~/.local/share}/Portflow coach dashboard/app/` |
+| Python en pakketten | `…/venv/` | `…\venv\` | `…/venv/` |
+| Gegevens | `…/data/` | `…\data\` | `…/data/` |
 
 De app herkent een installatie aan het bestand `app/.installed` (geschreven door het installatiescript). `PORTFLOW_DASHBOARD_DATA` zet de gegevensmap om, en `python app.py --database <bestand>` kiest een ander databestand; de browserprofielen (`browser-profile/` voor Chrome, `browser-profile-edge/`, `browser-profile-firefox/`), de reservekopieën en `dashboard.log` staan altijd in de map van de database. Instellingen › Data toont de paden en waar de keuze vandaan komt ([spec 031](../features/031-gegevensbestand/spec.md)).
 

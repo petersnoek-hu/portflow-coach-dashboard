@@ -13,6 +13,8 @@ import json
 import os
 import platform
 import re
+import shlex
+import shutil
 import sqlite3
 import subprocess
 import time
@@ -47,6 +49,25 @@ WINDOWS_EXES = {
     "firefox": "Mozilla Firefox/firefox.exe",
 }
 EXE_IDS = {"chrome.exe": "chrome", "msedge.exe": "edge", "firefox.exe": "firefox"}
+# On Linux the browsers are found on PATH, with a few usual install folders as a fallback.
+LINUX_COMMANDS = {
+    "chrome": ("google-chrome", "google-chrome-stable", "chrome"),
+    "edge": ("microsoft-edge", "microsoft-edge-stable", "msedge"),
+    "firefox": ("firefox",),
+}
+LINUX_PATHS = {
+    "chrome": ("/usr/bin/google-chrome", "/usr/bin/google-chrome-stable",
+               "/opt/google/chrome/chrome", "/opt/google/chrome/google-chrome"),
+    "edge": ("/usr/bin/microsoft-edge", "/opt/microsoft/msedge/microsoft-edge"),
+    "firefox": ("/usr/bin/firefox", "/opt/firefox/firefox", "/usr/lib/firefox/firefox"),
+}
+LINUX_EXE_IDS = {
+    "google-chrome": "chrome", "google-chrome-stable": "chrome", "chrome": "chrome",
+    "microsoft-edge": "edge", "microsoft-edge-stable": "edge", "msedge": "edge",
+    "firefox": "firefox",
+}
+# A .desktop file can start a wrapper instead of the browser itself.
+LINUX_WRAPPERS = {"env", "sh", "bash", "flatpak", "snap"}
 
 MISSING_NO_LOGIN = ("Geen browser gevonden waarmee het dashboard kan inloggen. "
                     "Installeer Chrome, Edge of Firefox, of plak een token.")
@@ -56,7 +77,7 @@ MISSING_NO_LOGIN = ("Geen browser gevonden waarmee het dashboard kan inloggen. "
 class Browser:
     id: str      # "chrome", … or "app:<path>"
     name: str    # shown to the user
-    path: str    # macOS: the .app folder; Windows: the .exe
+    path: str    # macOS: the .app folder; Windows/Linux: the .exe
 
 
 def name_of(browser_id: str) -> str:
@@ -84,6 +105,10 @@ def known_path(browser_id: str, system: str | None = None) -> Path | None:
         candidates = [folder / MAC_APPS[browser_id] for folder in _mac_dirs()]
     elif system == "Windows" and browser_id in WINDOWS_EXES:
         candidates = [folder / WINDOWS_EXES[browser_id] for folder in _windows_dirs()]
+    elif system == "Linux" and browser_id in LINUX_COMMANDS:
+        found = (shutil.which(name) for name in LINUX_COMMANDS[browser_id])
+        candidates = [Path(p) for p in found if p]
+        candidates += [Path(p) for p in LINUX_PATHS.get(browser_id, ())]
     else:
         return None
     return next((c for c in candidates if c.exists()), None)
@@ -171,6 +196,62 @@ def _windows_registered() -> list[tuple[str, str]]:
     return found
 
 
+def _linux_desktop_dirs() -> list[Path]:
+    """The folders where Linux desktops register applications (freedesktop.org)."""
+    roots = [Path(os.environ["XDG_DATA_HOME"])] if os.environ.get("XDG_DATA_HOME") else []
+    roots += [Path(p) for p in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":") if p]
+    roots += [Path("/var/lib/snapd/desktop"), Path.home() / ".local" / "share"]
+    folders = []
+    for root in roots:
+        folder = root / "applications"
+        if folder not in folders:
+            folders.append(folder)
+    return folders
+
+
+def _desktop_entries(directories: Iterable[Path]) -> list[tuple[str, str]]:
+    """(name, executable) of the web browsers registered through .desktop files."""
+    found = []
+    for directory in directories:
+        try:
+            files = sorted(directory.glob("*.desktop"))
+        except OSError:
+            continue
+        for file in files:
+            try:
+                lines = file.read_text(encoding="utf-8").splitlines()
+            except (OSError, UnicodeError):
+                continue
+            fields = {}
+            for line in lines:
+                if "=" in line and not line.startswith(("#", "[")):
+                    key, value = line.split("=", 1)
+                    if "[" not in key:   # skip translated fields such as Name[nl]
+                        fields[key] = value.strip()
+            if fields.get("Hidden", "").lower() == "true" or fields.get("NoDisplay", "").lower() == "true":
+                continue
+            if not ("x-scheme-handler/http" in fields.get("MimeType", "").lower()
+                    or "WebBrowser" in fields.get("Categories", "")):
+                continue
+            try:
+                command = shlex.split(fields.get("Exec", ""), posix=True)
+            except ValueError:
+                continue
+            if not command or Path(command[0]).name in LINUX_WRAPPERS:
+                continue
+            program = command[0]
+            if not Path(program).is_absolute():
+                program = shutil.which(program) or program
+            if Path(program).exists():
+                found.append((fields.get("Name") or file.stem, program))
+    return found
+
+
+def _linux_registered(directories: Iterable[Path] | None = None) -> list[tuple[str, str]]:
+    """(name, executable) of the browsers registered with the Linux desktop."""
+    return _desktop_entries(directories if directories is not None else _linux_desktop_dirs())
+
+
 def browser_from_path(path: str, name: str | None = None) -> Browser:
     """A known browser if the program is one of ours, otherwise an "app:" browser."""
     file = re.split(r"[\\/]", path)[-1]
@@ -179,6 +260,9 @@ def browser_from_path(path: str, name: str | None = None) -> Browser:
             return Browser(browser_id, NAMES[browser_id], path)
     if file.lower() in EXE_IDS:
         browser_id = EXE_IDS[file.lower()]
+        return Browser(browser_id, NAMES[browser_id], path)
+    if file.lower() in LINUX_EXE_IDS:
+        browser_id = LINUX_EXE_IDS[file.lower()]
         return Browser(browser_id, NAMES[browser_id], path)
     return Browser("app:" + path, name or name_of("app:" + path), path)
 
@@ -193,8 +277,8 @@ def installed_browsers(system: str | None = None,
         if path:
             seen[browser_id] = Browser(browser_id, NAMES[browser_id], str(path))
     if registered is None:
-        registered = _mac_registered if system == "Darwin" else (
-            _windows_registered if system == "Windows" else list)
+        registered = {"Darwin": _mac_registered, "Windows": _windows_registered,
+                      "Linux": _linux_registered}.get(system, list)
     for item in registered():
         browser = browser_from_path(item[1], item[0]) if isinstance(item, tuple) else browser_from_path(item)
         if browser.id == "safari" and system != "Darwin":

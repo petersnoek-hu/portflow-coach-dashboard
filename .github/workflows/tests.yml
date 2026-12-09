@@ -1,5 +1,5 @@
-# Tests bij elke push naar main (en bij een pull request): op macOS en Windows, zoals de release-
-# workflow. Zo komt een fout die alleen op één systeem optreedt meteen aan het licht, en niet pas
+# Tests bij elke push naar main (en bij een pull request): op macOS, Windows en Linux, zoals de
+# release-workflow. Zo komt een fout die alleen op één systeem optreedt meteen aan het licht, en niet pas
 # bij het maken van een release. Zie docs/releases.md.
 name: Tests
 
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

@@ -96,6 +96,58 @@ class FindBrowsersTest(unittest.TestCase):
                           ("firefox", str(Path("/Applications/Firefox.app")))])   # Windows writes \
 
 
+class LinuxBrowsersTest(unittest.TestCase):
+    def test_known_browsers_on_path(self):   # Linux: Chrome, Edge and Firefox from PATH
+        with tempfile.TemporaryDirectory() as folder:
+            chrome, firefox = Path(folder) / "google-chrome", Path(folder) / "firefox"
+            chrome.touch()
+            firefox.touch()
+            programs = {"google-chrome": chrome, "firefox": firefox}
+
+            def which(name):
+                return str(programs[name]) if name in programs else None
+
+            with mock.patch.object(browsers.shutil, "which", which), \
+                 mock.patch.object(browsers, "LINUX_PATHS", {}), \
+                 mock.patch.object(browsers.platform, "system", return_value="Linux"):
+                self.assertEqual(browsers.known_path("chrome", "Linux"), chrome)
+                self.assertEqual(browsers.known_path("firefox", "Linux"), firefox)
+                self.assertIsNone(browsers.known_path("edge", "Linux"))
+                self.assertEqual(browsers.installed_login_ids(), ["chrome", "firefox"])
+                self.assertEqual(browsers.firefox_executable(), firefox)
+
+    def test_usual_install_folder_as_fallback(self):
+        with tempfile.TemporaryDirectory() as folder:
+            firefox = Path(folder) / "firefox"
+            firefox.touch()
+            with mock.patch.object(browsers.shutil, "which", lambda name: None), \
+                 mock.patch.object(browsers, "LINUX_PATHS", {"firefox": (str(firefox),)}):
+                self.assertEqual(browsers.known_path("firefox", "Linux"), firefox)
+
+    def test_registered_browsers_from_desktop_entries(self):   # F2
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            firefox, brave = directory / "firefox", directory / "brave"
+            firefox.touch()
+            brave.touch()
+            (directory / "firefox.desktop").write_text(
+                "[Desktop Entry]\nName=Firefox\nExec=firefox %u\nMimeType=text/html;x-scheme-handler/http;\n")
+            (directory / "brave.desktop").write_text(
+                f"[Desktop Entry]\nName=Brave Browser\nExec={brave} %u\nCategories=Network;WebBrowser;\n")
+            (directory / "hidden.desktop").write_text(
+                f"[Desktop Entry]\nName=Hidden\nExec={brave}\nNoDisplay=true\nMimeType=x-scheme-handler/http;\n")
+            (directory / "terminal.desktop").write_text(
+                f"[Desktop Entry]\nName=Terminal\nExec=env BROWSER=1 {brave}\nMimeType=x-scheme-handler/http;\n")
+
+            with mock.patch.object(browsers.shutil, "which",
+                                   lambda name: str(firefox) if name == "firefox" else None), \
+                 mock.patch.object(browsers, "known_path", return_value=None), \
+                 mock.patch.object(browsers, "_linux_desktop_dirs", return_value=[directory]):
+                found = browsers.installed_browsers("Linux")
+            self.assertEqual([b.id for b in found], ["firefox", "app:" + str(brave)])
+            self.assertEqual(found[1].name, "Brave Browser")
+
+
 class SettingsAndInstallerTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

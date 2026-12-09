@@ -1,6 +1,6 @@
 # Release maken (spec 020, R2): een tag vX.Y.Z pushen. Zie docs/releases.md.
-# 1. tests op macOS en Windows; 2. zip met controlesom; 3. installatiescripts proberen op een
-# schone Mac en Windows-machine; 4. de release op GitHub, met de releasenote uit releases/vX.Y.Z.md.
+# 1. tests op macOS, Windows en Linux; 2. zip met controlesom; 3. installatiescripts proberen op
+# schone systemen; 4. de release op GitHub, met de releasenote uit releases/vX.Y.Z.md.
 # Faalt een stap, dan komt er geen release.
 name: Release
 
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -42,7 +42,7 @@ jobs:
           mkdir dist
           git archive --format=zip -o dist/portflow-coach-dashboard.zip HEAD
           (cd dist && sha256sum portflow-coach-dashboard.zip > portflow-coach-dashboard.zip.sha256)
-          cp install/install-macos.sh install/install-windows.ps1 dist/
+          cp install/install-macos.sh install/install-windows.ps1 install/install-linux.sh dist/
       - uses: actions/upload-artifact@v7
         with:
           name: dist
@@ -53,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/download-artifact@v8
@@ -117,6 +117,42 @@ jobs:
           Get-Content install.log -Tail 30
           if (Test-Path "$root\app") { throw "app is niet verwijderd" }
           if (-not (Test-Path "$root\data")) { throw "gegevens zijn verwijderd" }
+
+      - name: Installeren op Linux
+        if: runner.os == 'Linux'
+        env:
+          PORTFLOW_RELEASE_URL: http://127.0.0.1:8765
+          PORTFLOW_INSTALL_ROOT: ${{ runner.temp }}/Portflow coach dashboard
+          PORTFLOW_APPLICATIONS: ${{ runner.temp }}/xdg/applications
+          PORTFLOW_ICONS: ${{ runner.temp }}/xdg/icons/hicolor/256x256/apps
+          XDG_DATA_HOME: ${{ runner.temp }}/xdg
+          PORTFLOW_NO_START: "1"
+        run: |
+          mkdir -p "$RUNNER_TEMP/fake-bin"
+          printf '#!/bin/sh\nexit 0\n' > "$RUNNER_TEMP/fake-bin/google-chrome"
+          chmod +x "$RUNNER_TEMP/fake-bin/google-chrome"
+          PATH="$RUNNER_TEMP/fake-bin:$PATH" sh dist/install-linux.sh < /dev/null
+          root="$PORTFLOW_INSTALL_ROOT"
+          grep "EINDE: gelukt" install.log
+          grep "OPDRACHT: .*uv.* sync" install.log
+          test -x "$root/venv/bin/python"
+          test -f "$root/app/app.py"
+          test -f "$PORTFLOW_APPLICATIONS/portflow-coach-dashboard.desktop"
+          test -f "$PORTFLOW_ICONS/portflow-coach-dashboard.png"
+          nohup "$root/venv/bin/python" "$root/app/app.py" --no-browser --port 5099 > app.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:5099/versie > /dev/null 2>&1 && break; sleep 1; done
+          echo "Bereikbaar na ongeveer $i s"
+          curl -fsS http://127.0.0.1:5099/versie | grep "${GITHUB_REF_NAME#v}" || { cat app.log; exit 1; }
+          test -f "$root/data/dashboard.sqlite3"
+          curl -fsS -X POST http://127.0.0.1:5099/afsluiten > /dev/null
+          sh dist/install-linux.sh < /dev/null
+          test -f "$root/data/dashboard.sqlite3"
+          test ! -e "$root/data/browserkeuze.json"
+          sh dist/install-linux.sh --verwijderen < /dev/null
+          test ! -d "$root/app"
+          test -d "$root/data"
+          test ! -e "$PORTFLOW_APPLICATIONS/portflow-coach-dashboard.desktop"
+          tail -n 30 install.log
 
   release:
     needs: install-test

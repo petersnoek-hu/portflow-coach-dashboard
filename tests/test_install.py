@@ -7,6 +7,8 @@ import json
 import os
 import re
 import shutil
+import socket
+import sqlite3
 import subprocess
 import sys
 import time
@@ -656,12 +658,141 @@ class TestPages(UpdaterCase):   # R1, U2, U4, I5
 class TestScripts(unittest.TestCase):   # I1, I2, I7, R2, R3
     def test_fixed_addresses(self):   # R3
         latest = "https://github.com/petersnoek-hu/portflow-coach-dashboard/releases/latest/download"
-        for name in ("install-macos.sh", "install-windows.ps1"):
+        for name in ("install-macos.sh", "install-windows.ps1", "install-linux.sh"):
             with self.subTest(name=name):
                 text = (ROOT / "install" / name).read_text(encoding="utf-8")
                 self.assertIn(f"{latest}/{name}", text)
                 self.assertIn("--verwijderen", text)
                 self.assertIn(updates.ZIP_NAME, text)
+        self.assertTrue((ROOT / "install" / "icon.png").is_file())
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and shutil.which("sh"), "alleen Linux")
+    def test_linux_installer_syntax_and_features(self):   # I1-I8
+        script = ROOT / "install" / "install-linux.sh"
+        subprocess.run(["sh", "-n", str(script)], check=True)
+        text = script.read_text(encoding="utf-8")
+        for expected in (
+            "XDG_DATA_HOME", "x86_64", "sha256sum", "sync --frozen", "browserkeuze.json",
+            "portflow-coach-dashboard.desktop", "portflow-coach-dashboard.png", "--verwijderen",
+            "https://www.google.com/chrome/", "https://www.microsoft.com/edge",
+            "https://www.mozilla.org/firefox/",
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, text)
+        workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        self.assertIn("install/install-linux.sh", workflow)
+        self.assertIn("Installeren op Linux", workflow)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "alleen Linux")
+    def test_linux_installer_uses_a_local_release_and_removes_only_the_program(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            release_dir = base / "release"
+            release_dir.mkdir()
+            archive_path = release_dir / updates.ZIP_NAME
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr(
+                    "app.py",
+                    "from pathlib import Path\n"
+                    "Path(__file__).resolve().parents[1].joinpath('data', 'launcher-started').write_text('ok')\n",
+                )
+                archive.writestr("dashboard/version.py", f'VERSION = "{VERSION}"\n')
+                archive.write(ROOT / "install" / "icon.png", "install/icon.png")
+            (release_dir / updates.SHA_NAME).write_text(
+                hashlib.sha256(archive_path.read_bytes()).hexdigest() + "  " + updates.ZIP_NAME + "\n",
+                encoding="utf-8",
+            )
+
+            fake_bin = base / "bin"
+            fake_bin.mkdir()
+            uv = fake_bin / "uv"
+            uv.write_text(
+                "#!/bin/sh\n"
+                "if [ \"${1:-}\" = \"--version\" ]; then echo 'uv test'; exit 0; fi\n"
+                "mkdir -p \"$UV_PROJECT_ENVIRONMENT/bin\"\n"
+                "ln -sf \"$(command -v python3)\" \"$UV_PROJECT_ENVIRONMENT/bin/python\"\n",
+                encoding="utf-8",
+            )
+            uv.chmod(0o755)
+            chrome = fake_bin / "google-chrome"
+            chrome.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            chrome.chmod(0o755)
+
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1", 0))
+                port = sock.getsockname()[1]
+            server = subprocess.Popen(
+                [sys.executable, "-m", "http.server", str(port), "--directory", str(release_dir)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            try:
+                time.sleep(0.2)
+                xdg = base / "xdg"
+                root = base / "Portflow coach dashboard"
+                applications = xdg / "applications"
+                icons = xdg / "icons" / "hicolor" / "256x256" / "apps"
+                env = dict(os.environ, HOME=str(base / "home"), XDG_DATA_HOME=str(xdg),
+                           PORTFLOW_INSTALL_ROOT=str(root), PORTFLOW_APPLICATIONS=str(applications),
+                           PORTFLOW_ICONS=str(icons), PORTFLOW_RELEASE_URL=f"http://127.0.0.1:{port}",
+                           PORTFLOW_NO_START="1", PATH=str(fake_bin) + os.pathsep + os.environ["PATH"])
+                (base / "home").mkdir()
+                script = ROOT / "install" / "install-linux.sh"
+                installed = subprocess.run(["sh", str(script)], cwd=base, env=env, input="",
+                                           text=True, capture_output=True, timeout=60)
+                self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
+                self.assertTrue((root / "app" / "app.py").is_file())
+                desktop = applications / "portflow-coach-dashboard.desktop"
+                self.assertTrue(desktop.is_file())
+                self.assertIn(f'Exec="{root}/start"', desktop.read_text(encoding="utf-8"))
+                self.assertTrue((icons / "portflow-coach-dashboard.png").is_file())
+                self.assertTrue((root / "data" / "browserkeuze.json").is_file())
+                subprocess.run([str(root / "start")], env=env, check=True, timeout=5)
+                launcher_marker = root / "data" / "launcher-started"
+                for _ in range(50):
+                    if launcher_marker.exists():
+                        break
+                    time.sleep(0.1)
+                self.assertTrue(launcher_marker.is_file())
+
+                bad_env = dict(env, PORTFLOW_RELEASE_URL=(base / "missing-release").as_uri())
+                failed_update = subprocess.run(["sh", str(script)], cwd=base, env=bad_env, input="",
+                                               text=True, capture_output=True, timeout=60)
+                self.assertNotEqual(failed_update.returncode, 0)
+                self.assertIn("Downloaden is niet gelukt", failed_update.stderr)
+                self.assertTrue((root / "app" / "app.py").is_file())
+
+                database = root / "data" / "dashboard.sqlite3"
+                with sqlite3.connect(database) as connection:
+                    connection.executescript(
+                        "CREATE TABLE students (id INTEGER PRIMARY KEY);"
+                        "INSERT INTO students DEFAULT VALUES;"
+                        "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);"
+                        "INSERT INTO settings VALUES ('login_browser', 'firefox');"
+                    )
+                (root / "data" / "browserkeuze.json").unlink()
+                updated = subprocess.run(["sh", str(script)], cwd=base, env=env, input="",
+                                          text=True, capture_output=True, timeout=60)
+                self.assertEqual(updated.returncode, 0, updated.stdout + updated.stderr)
+                with sqlite3.connect(database) as connection:
+                    self.assertEqual(connection.execute("SELECT COUNT(*) FROM students").fetchone()[0], 1)
+                    self.assertEqual(connection.execute("SELECT value FROM settings WHERE key='login_browser'").fetchone()[0],
+                                     "firefox")
+                self.assertFalse((root / "data" / "browserkeuze.json").exists())
+
+                removed = subprocess.run(["sh", str(script), "--verwijderen"], cwd=base, env=env, input="",
+                                         text=True, capture_output=True, timeout=30)
+                self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
+                self.assertFalse((root / "app").exists())
+                self.assertTrue((root / "data").is_dir())
+                self.assertFalse((applications / "portflow-coach-dashboard.desktop").exists())
+                self.assertFalse((icons / "portflow-coach-dashboard.png").exists())
+                log = (base / "install.log").read_text(encoding="utf-8")
+                self.assertGreaterEqual(log.count("EINDE: gelukt"), 3)
+                self.assertIn("EINDE: mislukt", log)
+                self.assertIn("OPDRACHT: ", log)
+            finally:
+                server.terminate()
+                server.wait(timeout=5)
 
     def test_scripts_stop_only_the_installed_dashboard(self):   # I9, I10, I11
         mac = (ROOT / "install" / "install-macos.sh").read_text(encoding="utf-8")
@@ -690,6 +821,16 @@ class TestScripts(unittest.TestCase):   # I1, I2, I7, R2, R3
             self.assertIn("Met welke browser wil je inloggen bij Portflow?", text)
             self.assertIn("In welke browser wil je het dashboard openen?", text)
             self.assertIn("browser-profile-edge", text)
+
+        linux = (ROOT / "install" / "install-linux.sh").read_text(encoding="utf-8")
+        self.assertIn("Het dashboard heeft Chrome, Edge of Firefox nodig om in te loggen bij Portflow.", linux)
+        self.assertIn(browsers.INSTALLER_FILE, linux)
+        self.assertIn("SELECT COUNT(*) FROM settings", linux)
+        self.assertIn("Met welke browser wil je inloggen bij Portflow?", linux)
+        self.assertIn("In welke browser wil je het dashboard openen?", linux)
+        self.assertIn("https://www.google.com/chrome/", linux)
+        self.assertIn("https://www.microsoft.com/edge", linux)
+        self.assertIn("https://www.mozilla.org/firefox/", linux)
 
     def test_macos_test_install_keeps_the_real_launcher(self):   # I9: a redirected (test) install
         # When PORTFLOW_APPLICATIONS redirects the Applications folder (used by tests), the script

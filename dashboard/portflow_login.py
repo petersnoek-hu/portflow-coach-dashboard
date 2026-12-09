@@ -75,7 +75,8 @@ def find_chrome() -> Path | None:
     else:
         import shutil
 
-        candidates = [Path(p) for p in (shutil.which("google-chrome"), shutil.which("google-chrome-stable")) if p]
+        candidates = [Path(p) for p in (shutil.which("google-chrome"), shutil.which("google-chrome-stable"),
+                                        shutil.which("chrome")) if p]
     return next((c for c in candidates if c.exists()), None)
 
 
