@@ -72,7 +72,7 @@ class TestAiLog(TestJobsAndPage):
             jobs = self.app.extensions["ai_jobs"]
             jobs.start(70)
             for _ in range(300):
-                if (jobs.status(70) or {}).get("step", "").startswith("Advies schrijven"):
+                if (jobs.status(70) or {}).get("step", "").startswith("Overzicht schrijven"):   # spec 067: the step of the overview
                     break
                 time.sleep(0.01)
             jobs.stop(70)
