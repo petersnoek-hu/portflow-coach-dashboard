@@ -362,10 +362,20 @@ cat > "$LAUNCHER/Contents/Info.plist" <<PLIST
 PLIST
 # Start het dashboard op de achtergrond, zonder Terminal; app.py opent de browser
 # (of alleen de browser, als het dashboard al draait).
+# macOS 27 stuurt een SIGTERM naar alles wat deze app startte zodra dit script klaar is (Achtergrond-
+# activiteit van apps). Daarom negeert het dashboard dat signaal (trap hier, daarna app.py), en wacht
+# dit script tot het dashboard antwoordt en de browser open is (hoogstens 30 s): ook het 'open'-proces
+# voor de browser zou anders worden gestopt.
 cat > "$LAUNCHER/Contents/MacOS/start" <<LAUNCH
 #!/bin/sh
 ROOT='$ROOT'
+trap '' TERM
 nohup "\$ROOT/venv/bin/python" "\$ROOT/app/app.py" >> "\$ROOT/data/dashboard.log" 2>&1 &
+i=0
+while [ \$i -lt 60 ] && ! curl -fs --max-time 1 "http://127.0.0.1:$PORT/versie" > /dev/null 2>&1; do
+    sleep 0.5; i=\$((i + 1))
+done
+sleep 3
 LAUNCH
 run chmod +x "$LAUNCHER/Contents/MacOS/start"
 run touch "$LAUNCHER"

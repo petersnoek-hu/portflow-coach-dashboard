@@ -697,6 +697,21 @@ class TestScripts(unittest.TestCase):   # I1, I2, I7, R2, R3
         mac = (ROOT / "install" / "install-macos.sh").read_text(encoding="utf-8")
         self.assertIn('if [ -n "${PORTFLOW_APPLICATIONS:-}" ]; then set -- "$LAUNCHER"', mac)
 
+    def test_macos_launcher_outlives_the_start(self):   # I4, macOS 27 (melding 2026-12-09)
+        # macOS 27 stops what the shortcut started once the shortcut quits. The shortcut ignores that
+        # SIGTERM for the dashboard and waits until it answers, so the browser's 'open' is not stopped.
+        mac = (ROOT / "install" / "install-macos.sh").read_text(encoding="utf-8")
+        launcher = mac.split('cat > "$LAUNCHER/Contents/MacOS/start" <<LAUNCH', 1)[1].split("\nLAUNCH\n", 1)[0]
+        self.assertIn("trap '' TERM", launcher)
+        self.assertLess(launcher.index("trap '' TERM"), launcher.index("nohup"))
+        self.assertIn('curl -fs --max-time 1 "http://127.0.0.1:$PORT/versie"', launcher)
+        self.assertIn("sleep 3", launcher)
+        app_py = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertIn('LAUNCHER_BUNDLE_ID = "nl.openict.portflow-coach-dashboard"', app_py)
+        self.assertIn("<string>nl.openict.portflow-coach-dashboard</string>", mac)
+        # The handler must be in place before the slow imports: the signal comes about a second after the start.
+        self.assertLess(app_py.index("\nsurvive_launcher_quit()\n"), app_py.index("from dashboard import"))
+
     @unittest.skipUnless(shutil.which("sh") and shutil.which("script") and sys.platform == "darwin", "alleen macOS")
     def test_macos_other_dashboard_keeps_running(self):   # I11 acceptance, without network or uv
         with tempfile.TemporaryDirectory() as folder:

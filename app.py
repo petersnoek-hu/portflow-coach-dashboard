@@ -9,15 +9,48 @@ Port 5000 is avoided on purpose: on macOS it is taken by the AirPlay receiver.
 
 import argparse
 import json
+import os
+import signal
 import socket
 import sys
 import threading
+import time
 import urllib.request
 
 from pathlib import Path
 
-from dashboard import DATA_DIR, DEFAULT_DATABASE, browsers, create_app
-from dashboard.update_routes import APP_ID
+LAUNCHER_BUNDLE_ID = "nl.openict.portflow-coach-dashboard"   # the shortcut app of install-macos.sh
+LAUNCHER_QUIT_GRACE_S = 60.0
+
+
+def survive_launcher_quit(environ=os.environ, platform: str = sys.platform) -> bool:
+    """Spec 020, I4 (macOS 27): survive the single SIGTERM macOS sends when the shortcut app has finished.
+
+    macOS 27 (Background App Activity) stops what an app started once that app quits, unless it has a
+    window or Dock icon. The shortcut is a script that quits after starting the dashboard, so about a
+    second later the dashboard got a SIGTERM and stopped without a message. Started from the shortcut
+    (LaunchServices sets __CFBundleIdentifier), a SIGTERM in the first minute is ignored; a later one
+    stops the dashboard as before (installer, updater, logging out). Called before the slower imports.
+    """
+    if platform != "darwin" or environ.get("__CFBundleIdentifier") != LAUNCHER_BUNDLE_ID:
+        return False
+    started = time.monotonic()
+
+    def on_sigterm(signum, frame):
+        if time.monotonic() - started < LAUNCHER_QUIT_GRACE_S:
+            os.write(2, b"SIGTERM van macOS na het sluiten van de snelkoppeling genegeerd (spec 020, I4)\n")
+            return
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        os.kill(os.getpid(), signal.SIGTERM)
+
+    signal.signal(signal.SIGTERM, on_sigterm)
+    return True
+
+
+survive_launcher_quit()
+
+from dashboard import DATA_DIR, DEFAULT_DATABASE, browsers, create_app  # noqa: E402 (after the signal handler)
+from dashboard.update_routes import APP_ID  # noqa: E402
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 5050

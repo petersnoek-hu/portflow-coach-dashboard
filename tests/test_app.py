@@ -2,6 +2,7 @@
 
 import re
 import sqlite3
+import sys
 import tempfile
 import unittest
 from contextlib import contextmanager
@@ -195,6 +196,43 @@ class TestStart(unittest.TestCase):
         self.assertEqual(done.returncode, 0, output)
         self.assertIn("  → http://127.0.0.1:5050", output)
         self.assertIn("fout →", output)
+
+    def test_launcher_quit_signal_only_handled_for_the_macos_shortcut(self):   # spec 020, I4 (macOS 27)
+        import app
+
+        shortcut = {"__CFBundleIdentifier": app.LAUNCHER_BUNDLE_ID}
+        self.assertFalse(app.survive_launcher_quit(environ={}, platform="darwin"))
+        self.assertFalse(app.survive_launcher_quit(environ={"__CFBundleIdentifier": "com.apple.Terminal"},
+                                                   platform="darwin"))
+        self.assertFalse(app.survive_launcher_quit(environ=shortcut, platform="win32"))
+
+    @unittest.skipIf(sys.platform == "win32", "SIGTERM alleen op macOS en Linux")
+    def test_first_sigterm_after_shortcut_start_is_ignored(self):   # spec 020, I4 (melding 2026-12-09)
+        """macOS 27 sends one SIGTERM when the shortcut script ends; later ones must still stop it."""
+        import signal
+        import subprocess
+        import time
+
+        root = Path(__file__).resolve().parent.parent
+        code = ("import sys, time, app; app.LAUNCHER_QUIT_GRACE_S = 1.5; "
+                "app.survive_launcher_quit(environ={'__CFBundleIdentifier': app.LAUNCHER_BUNDLE_ID}, "
+                "platform='darwin'); print('klaar', flush=True); time.sleep(30)")
+        process = subprocess.Popen([sys.executable, "-c", code], cwd=root, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE)
+        try:
+            self.assertEqual(process.stdout.readline().strip(), b"klaar")
+            process.send_signal(signal.SIGTERM)   # within the grace period: ignored
+            time.sleep(0.5)
+            self.assertIsNone(process.poll())
+            time.sleep(1.5)
+            process.send_signal(signal.SIGTERM)   # after it: stops as before
+            self.assertEqual(process.wait(timeout=10), -signal.SIGTERM)
+            self.assertIn(b"genegeerd", process.stderr.read())
+        finally:
+            if process.poll() is None:
+                process.kill()
+            process.stdout.close()
+            process.stderr.close()
 
 
 if __name__ == "__main__":
