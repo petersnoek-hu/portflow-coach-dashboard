@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 
 from flask import Flask, abort, request
 
-from . import ai_advice, ai_routes, browsers, db, events, evidence_files, excel_routes, export_routes, ollama, hide_names, paths, portflow_routes, routes, update_routes, updates
+from . import ai_advice, ai_routes, attendance_routes, browsers, db, events, evidence_files, excel_routes, export_routes, ollama, hide_names, paths, portflow_routes, routes, update_routes, updates
 from .portflow_connection import PortflowConnection
 from .portflow_fetch import Fetcher
 from .portflow_token import TokenStore
@@ -43,7 +43,7 @@ def create_app(
     app.extensions["portflow"].after_connect = app.extensions["fetcher"].start_first   # spec 019, F2
     app.add_url_rule("/favicon.ico", "favicon",
                      lambda: app.send_static_file("favicon.svg"))
-    app.register_blueprint(routes.bp)
+    app.register_blueprint(routes.bp)   # with the pages of attendance_routes.py (spec 071)
     app.register_blueprint(portflow_routes.bp)
     app.register_blueprint(excel_routes.bp)  # spec 013
     app.register_blueprint(update_routes.bp)  # spec 020

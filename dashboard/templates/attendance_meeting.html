@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{# Bijeenkomst (spec 071, F10-F15): a status per student with one click. Every button is a form that also
+   works without JavaScript; app.js saves without reloading and adds the keyboard (F14). #}
+{% set here = url_for("pages.attendance_meeting", meeting_id=meeting.id) %}
+{% block content %}
+<section class="card att-meeting">
+  <form method="post" action="{{ here }}" data-att-meeting>
+    <label>Naam<input name="naam" value="{{ meeting.name }}" maxlength="80" size="20"></label>
+    <label>Datum<input type="date" name="datum" value="{{ meeting.date }}" required></label>
+    <label>Begin<input type="time" name="begin" value="{{ meeting.start_time }}" required></label>
+    <label>Eind<input type="time" name="eind" value="{{ meeting.end_time }}" required></label>
+    <button class="button button-secondary js-hide" type="submit">Opslaan</button>
+  </form>
+  <div class="att-field"><span>Studenten</span>
+    <a class="button button-secondary" href="{{ url_for('pages.attendance_students', meeting_id=meeting.id) }}" data-att-students>{{ tally.total }} · aanpassen</a></div>
+  <span class="att-saved" data-att-saved role="status"><span class="status-dot dot-green"></span><span>Opgeslagen</span></span>
+  {% if meeting.closed_at %}
+  <form method="post" action="{{ url_for('pages.attendance_reopen', meeting_id=meeting.id) }}"><button class="button button-secondary" type="submit">Heropenen</button></form>
+  {% else %}
+  <form method="post" action="{{ url_for('pages.attendance_close', meeting_id=meeting.id) }}"><button class="button button-primary" type="submit" title="De bijeenkomst verdwijnt uit het bovenste deel van Aanwezigheid; je kunt hem altijd nog wijzigen">Afsluiten</button></form>
+  {% endif %}
+</section>
+{% if error %}<p class="panel-message att-error" role="alert">{{ error }}</p>{% endif %}
+
+{% if confirm_close %}{# F15 #}
+<div class="confirm" role="alertdialog" aria-labelledby="close-title">
+  <p id="close-title"><strong>{{ tally.empty }} student{{ "en hebben" if tally.empty != 1 else " heeft" }} nog geen status.</strong> Wat wil je daarmee doen?</p>
+  <form method="post" action="{{ url_for('pages.attendance_close', meeting_id=meeting.id) }}" class="actions">
+    <button class="button button-primary" type="submit" name="overige" value="absent">Op Kwijt zetten en afsluiten</button>
+    <button class="button button-secondary" type="submit" name="overige" value="">Leeg laten en afsluiten</button>
+    <a class="button button-secondary" href="{{ here }}">Annuleren</a>
+  </form>
+</div>
+{% endif %}
+{% if confirm_delete %}{# F9e #}
+<div class="confirm" role="alertdialog" aria-labelledby="delete-title">
+  <p id="delete-title"><strong>{{ page.title }} verwijderen?</strong>
+    {% if tally.filled %}De status van {{ tally.filled }} student{{ "en" if tally.filled != 1 }} verdwijnt mee.{% else %}Er is nog niets ingevuld.{% endif %} Dit kun je niet terugdraaien.</p>
+  <div class="actions">
+    <a class="button button-secondary" href="{{ here }}">Annuleren</a>
+    <form method="post" action="{{ url_for('pages.attendance_delete', meeting_id=meeting.id) }}"><button class="button button-danger" type="submit">Verwijderen</button></form>
+  </div>
+</div>
+{% endif %}
+
+<section class="card att-card" id="att-list" data-show="{{ show }}">
+  <div class="att-head">
+    <a class="att-chip att-chip-all{% if not show %} is-on{% endif %}" href="{{ here }}" data-show-status="">Iedereen <b>{{ tally.total }}</b></a>
+    <a class="att-chip{% if show == 'empty' %} is-on{% endif %}" href="{{ here }}?toon=empty" data-show-status="empty"><span class="att-sq st-empty"></span>Nog leeg <b>{{ tally.empty }}</b></a>
+    {% for s in statuses %}
+    <a class="att-chip{% if show == s.key %} is-on{% endif %}" href="{{ here }}?toon={{ s.key }}" data-show-status="{{ s.key }}"><span class="att-sq st-{{ s.key }}"></span>{{ s.short }} <b>{{ tally.counts[s.key] }}</b></a>
+    {% endfor %}
+  </div>
+  <div class="att-sub">
+  <form method="get" action="{{ here }}">
+    <input type="hidden" name="groeperen" value="1">
+    <label class="toggle"><input type="checkbox" name="project" value="1" data-att-group{% if by_project %} checked{% endif %}> Groeperen op project</label>
+    <button class="button button-secondary button-compact js-hide" type="submit">Toepassen</button>
+  </form>
+  <form method="post" action="{{ url_for('pages.attendance_rest', meeting_id=meeting.id) }}" class="att-rest" data-att-rest{% if not tally.empty %} hidden{% endif %}>
+    <span>Overige <span data-rest-count>{{ tally.empty }}</span>:</span>
+    <button class="button button-secondary button-compact" type="submit" name="status" value="present">Aanwezig</button>
+    <button class="button button-secondary button-compact" type="submit" name="status" value="absent">Kwijt</button>
+  </form>
+  </div>
+  <table class="att-people">
+    {% for block in student_groups %}
+    <tbody>
+      {% if block.title %}<tr class="att-block"><th colspan="4" scope="rowgroup">{{ block.title }}<span class="muted">{{ block.rows|length }}</span></th></tr>{% endif %}
+      {% for student in block.rows %}{% set r = student.record %}{% set action = url_for("pages.attendance_student", meeting_id=meeting.id, student_id=student.id) %}
+      <tr id="student-{{ student.id }}" data-att-row data-action="{{ action }}" data-status="{{ r.status or '' }}"{% if show and show != (r.status or "empty") %} hidden{% endif %}>
+        <th class="att-name" scope="row">{{ student.name }}</th>
+        <td class="att-buttons"><form method="post" action="{{ action }}" class="att-seg" role="group" aria-label="Status van {{ student.name }}">
+          {%- for s in statuses %}<button type="submit" name="status" value="{{ '' if r.status == s.key else s.key }}" data-set="{{ s.key }}" data-key="{{ s.letter }}" data-text="{{ s.short }}"{% if r.status == s.key %} class="is-chosen st-{{ s.key }}"{% endif %} aria-pressed="{{ 'true' if r.status == s.key else 'false' }}" title="{{ s.label }}">{{ s.short }}</button>{% endfor -%}
+        </form></td>
+        <td class="att-detail">
+          <form method="post" action="{{ action }}" class="att-minutes" data-minutes{% if r.status != "late" %} hidden{% endif %}>
+            <button type="button" class="att-js" data-step="-5" aria-label="5 minuten minder">−</button><input name="minuten" value="{{ r.minutes_late or '' }}" placeholder="?" inputmode="numeric" maxlength="3" aria-label="Minuten te laat van {{ student.name }}"><button type="button" class="att-js" data-step="5" aria-label="5 minuten meer">+</button> min te laat
+          </form>
+          <form method="post" action="{{ action }}" data-early{% if r.status != "present" %} hidden{% endif %}>
+            <button type="submit" class="att-early{% if r.left_early %} is-on{% endif %}" name="eerder_weg" value="{{ '0' if r.left_early else '1' }}" aria-pressed="{{ 'true' if r.left_early else 'false' }}">eerder weg</button>
+          </form>
+        </td>
+        <td class="att-note"><form method="post" action="{{ action }}"><input name="toelichting" value="{{ r.note }}" maxlength="200" autocomplete="off" aria-label="Toelichting bij {{ student.name }}" placeholder="{{ {'study': 'Welke activiteit?', 'online': 'Waarom online?'}.get(r.status, 'Toelichting') }}"></form></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+  <p class="att-none" data-att-nobody{% if not show or (show == "empty" and tally.empty) or tally.counts.get(show) %} hidden{% endif %}>{% if show == "empty" %}Iedereen is ingevuld.{% else %}Geen studenten met deze status.{% endif %}</p>
+  <div class="att-keys">
+    <span class="att-js att-keyboard">Met het toetsenbord: <kbd>↑</kbd> <kbd>↓</kbd> student, {% for s in statuses %}<kbd>{{ s.letter }}</kbd> {{ s.short|lower }}, {% endfor %}<kbd>Backspace</kbd> wissen</span>
+    <span class="att-privacy">Noteer bij Toelichting niet wat iemand mankeert.</span>
+    <a href="{{ here }}?verwijderen=1">Bijeenkomst verwijderen</a>
+  </div>
+</section>
+{% endblock %}

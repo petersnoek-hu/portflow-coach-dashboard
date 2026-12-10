@@ -19,7 +19,8 @@ S_SEMESTER_END = "semester_end"
 S_VISIBLE_COLUMNS = "overview_visible_columns"
 S_COLOURS_OFF = "overview_colours_off"      # spec 001, F23
 S_LIST_HIDDEN = "list_hidden_columns"       # spec 010, F5
-LIST_COLUMNS = [("semester", "Semester"), ("project", "Project"), ("track", "Invulling"), ("squadrole", "Rol"),
+LIST_COLUMNS = [("semester", "Semester"), ("project", "Project"), ("tribe", "Tribe"),   # spec 072, F1
+                ("track", "Invulling"), ("squadrole", "Rol"),
                 ("guild", "Gilde"), ("coach", "Coach"), ("coachfull", "Coach (volledig)"),
                 ("guildmaster", "Gildemeester"), ("guildmasterfull", "Gildemeester (volledig)"),
                 ("portflow", "Portflow")]
@@ -109,7 +110,7 @@ def submitted_css(colours: dict[str, str]) -> str:
 # Spec 001, F3 (2026-12-02): Gilde is an extra column too, the first one, shown by default.
 EXTRA_COLUMNS = [("guild", "Gilde"), ("coach", "Coach"), ("coach_full", "Coach (volledig)"),
                  ("guild_master", "Gildemeester"), ("guild_master_full", "Gildemeester (volledig)"),
-                 ("track", "Invulling")]
+                 ("track", "Invulling"), ("tribe", "Tribe")]   # spec 072, F6
 NAME_COLUMNS = {"coach", "coach_full", "guild_master", "guild_master_full"}
 DEFAULT_VISIBLE = ["guild", "guild_master"]      # F3
 
@@ -118,10 +119,11 @@ DEFAULT_VISIBLE = ["guild", "guild_master"]      # F3
 WHO = [("iedereen", "Alle studenten"), ("zichtbaar", "Alle studenten die ik niet heb verborgen"), ("coach", "Mijn coachstudenten"),
        ("gilde", "Studenten van wie ik gildemeester ben"), ("alle", "Alle studenten van wie ik het portfolio kan zien")]
 HIDDEN_ONLY = ("verborgen", "Studenten die ik heb verborgen")   # spec 019, F6: only on Beheer › Studenten
+TRIBE_PREFIX = "tribe-"   # spec 072, F3: "tribe-<id>", all students in one of the user's tribes
 GUILD_PREFIX = "gilde-"   # spec 019, F6: "gilde-<id>", all students in one of the user's guilds
 WHO_DEFAULT = "zichtbaar"
-GROUPINGS = [("none", "Niet groeperen"), ("squad", "Project"), ("track", "Invulling"), ("semester", "Semester"),
-             ("guild", "Gilde")]   # "Beroepsrol" is the same as "Gilde" since spec 016
+GROUPINGS = [("none", "Niet groeperen"), ("squad", "Project"), ("tribe", "Tribe"), ("track", "Invulling"),
+             ("semester", "Semester"), ("guild", "Gilde")]   # "Beroepsrol" is the same as "Gilde" since spec 016
 # Invulling and Rol in de squad are choice lists since spec 024 (choices.py); the cells show the
 # code, dropdowns and filters the description.
 UNASSIGNED = "Nog in te delen"
@@ -181,6 +183,8 @@ def filled_extra_columns(conn: sqlite3.Connection) -> set[str]:
         filled |= {"guild_master", "guild_master_full"}
     if conn.execute("SELECT 1 FROM students WHERE track_id IS NOT NULL LIMIT 1").fetchone():
         filled.add("track")
+    if conn.execute("SELECT 1 FROM students WHERE tribe_id IS NOT NULL LIMIT 1").fetchone():
+        filled.add("tribe")
     return filled
 
 
@@ -319,14 +323,68 @@ def save_custom_value(conn: sqlite3.Connection, student_id: int, column_id: int,
 STUDENT_SQL = """
 SELECT s.*, sq.name AS squad_name, sq.full_name AS squad_full_name, sq.display_name AS squad_display,
        c.name AS coach_name, c.first_name AS coach_first,
-       t.code AS track, t.position AS track_position, r.code AS squad_role, r.description AS squad_role_description
+       t.code AS track, t.position AS track_position, r.code AS squad_role, r.description AS squad_role_description,
+       tr.code AS tribe, tr.description AS tribe_description, tr.position AS tribe_position
 FROM students s
 LEFT JOIN squads sq ON sq.id = s.squad_id
 LEFT JOIN staff c ON c.id = s.coach_id
 LEFT JOIN choice_items t ON t.id = s.track_id
 LEFT JOIN choice_items r ON r.id = s.squad_role_id
+LEFT JOIN choice_items tr ON tr.id = s.tribe_id
 ORDER BY s.name COLLATE NOCASE
 """
+
+
+def _basic_row(s: sqlite3.Row, guilds: list[dict]) -> dict:
+    """A student without progress and custom columns."""
+    return {
+        "id": s["id"],
+        "name": s["name"],
+        "initials": initials(s["name"]),
+        "sub": f"Sem {s['semester']}" if s["semester"] else "",   # the project is in the group header (spec 001, F2)
+        "semester": s["semester"],
+        "squad_id": s["squad_id"],
+        # Spec 012, F12: the overviews show the display name instead of the project name.
+        "squad": s["squad_display"] or s["squad_name"],
+        "squad_full_name": s["squad_display"] or s["squad_full_name"],
+        "squad_sort": s["squad_full_name"] or "",
+        "squad_name": s["squad_name"],   # spec 001, F16: a name in brackets comes last
+        "squad_role": s["squad_role"],
+        "squad_role_id": s["squad_role_id"],
+        "squad_role_description": s["squad_role_description"],
+        "track": s["track"],
+        "track_id": s["track_id"],
+        "track_position": s["track_position"],
+        "tribe": s["tribe"],   # spec 072
+        "tribe_id": s["tribe_id"],
+        "tribe_description": s["tribe_description"],
+        "tribe_position": s["tribe_position"],
+        # Spec 025, F4: a student on internship without a project shows "(Stage)" at Project.
+        "stage_without_project": s["squad_id"] is None and (s["track"] or "").casefold() == choices.STAGE.casefold(),
+        "guilds": guilds,
+        "guild_ids": [g["guild_id"] for g in guilds],
+        "guild_codes": ", ".join(g["code"] for g in guilds),
+        "guild_names": ", ".join(g["guild_name"] for g in guilds),
+        "guild_masters": [g["guild_master"] for g in guilds if g["guild_master"]],
+        # Spec 006, F21: the columns show first names; the full names have their own columns.
+        "guild_master": ", ".join(dict.fromkeys(g["guild_master_first"] for g in guilds
+                                                 if g["guild_master"])) or None,
+        "guild_master_full": ", ".join(dict.fromkeys(g["guild_master"] for g in guilds
+                                                      if g["guild_master"])) or None,
+        "coach": s["coach_first"],
+        "coach_full": s["coach_name"],
+        "has_access": bool(s["has_access"]),
+        "hidden": bool(s["is_hidden"]),   # spec 019, F4
+        "linked": s["portflow_user_id"] is not None,
+        "unassigned": s["semester"] is None or not guilds,   # spec 016, F2
+    }
+
+
+def basic_rows(conn: sqlite3.Connection) -> list[dict]:
+    """Every student by name, without progress: enough for apply_filters on "wie" and for group_rows
+    (spec 071, where the progress is not needed)."""
+    guilds_of = student_guilds.by_student(conn)
+    return [_basic_row(s, guilds_of.get(s["id"], [])) for s in conn.execute(STUDENT_SQL)]
 
 
 def student_rows(conn: sqlite3.Connection, today: date) -> list[dict]:
@@ -353,43 +411,8 @@ def student_rows(conn: sqlite3.Connection, today: date) -> list[dict]:
             period=(start, end), start_date=s["start_date"], has_access=bool(s["has_access"]),
             requests_to_me=to_me, user_name=user_name,   # spec 046, F11
         )
-        sub = f"Sem {s['semester']}" if s["semester"] else ""   # the project is in the group header (spec 001, F2)
         rows.append({
-            "id": s["id"],
-            "name": s["name"],
-            "initials": initials(s["name"]),
-            "sub": sub,
-            "semester": s["semester"],
-            "squad_id": s["squad_id"],
-            # Spec 012, F12: the overviews show the display name instead of the project name.
-            "squad": s["squad_display"] or s["squad_name"],
-            "squad_full_name": s["squad_display"] or s["squad_full_name"],
-            "squad_sort": s["squad_full_name"] or "",
-            "squad_name": s["squad_name"],   # spec 001, F16: a name in brackets comes last
-            "squad_role": s["squad_role"],
-            "squad_role_id": s["squad_role_id"],
-            "squad_role_description": s["squad_role_description"],
-            "track": s["track"],
-            "track_id": s["track_id"],
-            "track_position": s["track_position"],
-            # Spec 025, F4: a student on internship without a project shows "(Stage)" at Project.
-            "stage_without_project": s["squad_id"] is None and (s["track"] or "").casefold() == choices.STAGE.casefold(),
-            "guilds": guilds_of.get(s["id"], []),
-            "guild_ids": [g["guild_id"] for g in guilds_of.get(s["id"], [])],
-            "guild_codes": ", ".join(g["code"] for g in guilds_of.get(s["id"], [])),
-            "guild_names": ", ".join(g["guild_name"] for g in guilds_of.get(s["id"], [])),
-            "guild_masters": [g["guild_master"] for g in guilds_of.get(s["id"], []) if g["guild_master"]],
-            # Spec 006, F21: the columns show first names; the full names have their own columns.
-            "guild_master": ", ".join(dict.fromkeys(g["guild_master_first"] for g in guilds_of.get(s["id"], [])
-                                                     if g["guild_master"])) or None,
-            "guild_master_full": ", ".join(dict.fromkeys(g["guild_master"] for g in guilds_of.get(s["id"], [])
-                                                          if g["guild_master"])) or None,
-            "coach": s["coach_first"],
-            "coach_full": s["coach_name"],
-            "has_access": bool(s["has_access"]),
-            "hidden": bool(s["is_hidden"]),   # spec 019, F4
-            "linked": s["portflow_user_id"] is not None,
-            "unassigned": s["semester"] is None or not guilds_of.get(s["id"]),   # spec 016, F2
+            **_basic_row(s, guilds_of.get(s["id"], [])),
             "progress": result,
             "custom": values.get(s["id"], {}),
             "custom_text": {cid: (item_codes.get(v, "") if cid in choice_columns else v)
@@ -425,12 +448,31 @@ def _own_guilds(conn: sqlite3.Connection, user_name: str | None) -> list[sqlite3
                         f"WHERE sg.staff_id IN ({marks}) ORDER BY g.code", staff_ids).fetchall()
 
 
+def own_tribes(conn: sqlite3.Connection, user_name: str | None) -> list[dict]:
+    """Spec 072, F4: the tribes of the user's own coach students, in the order of the list."""
+    me = normalize_name(user_name)
+    if not me:
+        return []
+    found = {}
+    for r in conn.execute("SELECT DISTINCT i.id, i.code, i.description, i.position, c.name AS coach FROM students s "
+                          "JOIN staff c ON c.id = s.coach_id JOIN choice_items i ON i.id = s.tribe_id "
+                          "ORDER BY i.position, i.id"):
+        if normalize_name(r["coach"]) == me:
+            found.setdefault(r["id"], {"id": r["id"], "code": r["code"], "description": r["description"]})
+    return list(found.values())
+
+
 def who_options(conn: sqlite3.Connection, user_name: str | None, page: str | None = None) -> list[tuple[str, str]]:
-    """The choices of the filter on who (spec 019, F6), with a line per guild of the user after
+    """The choices of the filter on who (spec 019, F6), with the user's own tribe after "Mijn
+    coachstudenten" (spec 072, F3; with its name when there are more, F4), a line per guild of the user after
     "Studenten van wie ik gildemeester ben", and on Beheer › Studenten the hidden students last."""
     result = []
     for value, label in WHO:
         result.append((value, label))
+        if value == "coach":
+            tribes = own_tribes(conn, user_name)
+            result += [(f"{TRIBE_PREFIX}{t['id']}", "Alle studenten in mijn tribe" + (f" {t['code']}" if len(tribes) > 1 else ""))
+                       for t in tribes]
         if value == "gilde":
             result += [(f"{GUILD_PREFIX}{g['id']}", f"Alle studenten in mijn {g['name']}") for g in _own_guilds(conn, user_name)]
     if page == "students":
@@ -452,11 +494,15 @@ def apply_filters(rows: list[dict], args: dict, user_name: str | None) -> list[d
         # Spec 016, F6: the user is guild master at one of the student's guilds.
         if who == "gilde" and (not me or me not in {normalize_name(n) for n in row["guild_masters"]}):
             continue
+        if who.startswith(TRIBE_PREFIX) and who[len(TRIBE_PREFIX):] != str(row["tribe_id"] or ""):   # spec 072, F3
+            continue
         if who.startswith(GUILD_PREFIX) and who[len(GUILD_PREFIX):] not in {str(g["guild_id"]) for g in row["guilds"]}:
             continue
         if args.get("semester") and str(row["semester"] or "") != args["semester"]:
             continue
         if args.get("invulling") and str(row["track_id"] or "") != args["invulling"]:
+            continue
+        if args.get("tribe") and str(row["tribe_id"] or "") != args["tribe"]:   # spec 072, F6
             continue
         # Spec 024, G2: a filter per choice column ("kolom<id>").
         if any(value and key.startswith("kolom") and row["custom"].get(int(key[5:]), "") != value
@@ -505,6 +551,11 @@ def group_rows(rows: list[dict], grouping: str, column_items: dict[str, dict] | 
                 put((1, f"{row['track_position']:06d}", row["track"]), row["track"], "", "#909DB9", row)
             else:
                 missing(row, "Zonder invulling")
+        elif grouping == "tribe":   # spec 072, F6: in the order of the list
+            if row["tribe"]:
+                put((1, f"{row['tribe_position']:06d}", row["tribe"]), row["tribe"], row["tribe_description"], "#909DB9", row)
+            else:
+                missing(row, "Zonder tribe")
         elif grouping.startswith("kolom"):   # spec 024, G3
             item = (column_items or {}).get(row["custom"].get(int(grouping[5:]), ""))
             if item:
@@ -543,6 +594,7 @@ def filter_options(conn: sqlite3.Connection) -> dict:
             "SELECT id, name, full_name, display_name FROM squads ORDER BY full_name")],
         "guilds": [dict(r) for r in conn.execute("SELECT id, code, name FROM guilds ORDER BY code")],
         "tracks": [(str(i["id"]), i["label"]) for i in choices.kind_items(conn, choices.TRACK)],   # spec 024
+        "tribes": [(str(i["id"]), i["label"]) for i in choices.kind_items(conn, choices.TRIBE)],   # spec 072, F6
         "semesters": list(range(1, 9)),
         # Spec 024, G2: one filter per choice column.
         "choice_columns": [{"key": f"kolom{c['id']}", "name": c["name"],
@@ -565,7 +617,7 @@ def column_items(conn: sqlite3.Connection) -> dict[str, dict]:
 
 # Remembered filters (spec 023) ------------------------------------------------------------
 
-FILTER_KEYS = ("wie", "semester", "invulling", "project", "gilde", "aansporen", "groep")
+FILTER_KEYS = ("wie", "semester", "tribe", "invulling", "project", "gilde", "aansporen", "groep")
 FILTER_PAGES = {"overview": "filters_overview", "students": "filters_students",   # F2
                 "evaluations": "filters_evaluations"}   # spec 068, F6: the detailed table on Evaluaties
 
@@ -624,7 +676,8 @@ def valid_filters(conn: sqlite3.Connection, chosen: dict[str, str], default_grou
     options = filter_options(conn)
     allowed = {
         "wie": dict(who_options(conn, user_name, page)), "groep": dict(grouping_options(conn)), "aansporen": {"1"},
-        "semester": {str(s) for s in options["semesters"]}, "invulling": {t for t, _ in options["tracks"]},
+        "semester": {str(s) for s in options["semesters"]}, "tribe": {t for t, _ in options["tribes"]},
+        "invulling": {t for t, _ in options["tracks"]},
         "project": {str(s["id"]) for s in options["squads"]}, "gilde": {str(g["id"]) for g in options["guilds"]},
     }
     for column in options["choice_columns"]:

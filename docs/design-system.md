@@ -12,7 +12,7 @@ Waar de ontwerpen en de docs van elkaar afwijken, gelden de docs. Bekende afwijk
 
 ### Schil (alle schermen)
 
-- **Zijbalk** (donkergroen) met bovenaan het terminal-woordmerk `>_ portflow` / "coach dashboard" (in plaats van het Kompas-logo) en de menu-items (**afwijking:** zonder het kopje "Werkruimte", [spec 061](../features/061-zijbalk-inklappen/spec.md)): Overzicht, Studenten, Evaluaties (met teller), **Beheer** (een uitklapbare groep met Semesters, Gildes, Gildemeesters, Coaches, Projecten en Kolommen, in het ontwerp nog "Leerdoelen"; dicht, behalve op een pagina daarbinnen; [spec 002](../features/002-app-schil/spec.md), F17), Instellingen (**afwijking:** standaard staat Instellingen in het gebruikersmenu rechtsboven, [spec 061](../features/061-zijbalk-inklappen/spec.md); de gebruiker kiest in Instellingen › Menu of het in de zijbalk, rechtsboven of op beide plekken staat, [spec 069](../features/069-plek-instellingen-kiezen/spec.md); in de zijbalk als losse regel na Beheer). Onderaan een knop **Inklappen**: ingeklapt toont de zijbalk alleen icoontjes en klapt hij bij hover over de content uit; uitgeklapt neemt hij zijn eigen breedte in. De content gebruikt altijd de volle breedte naast de zijbalk, zonder maximale breedte, met links en rechts dezelfde marge ([spec 061](../features/061-zijbalk-inklappen/spec.md)). De groep Beheer en Coaches, Gildemeesters en Gildes staan niet in het ontwerp ([spec 007](../features/007-coaches/spec.md), [spec 006](../features/006-gildemeesters/spec.md)). **Afwijking:** onderaan staat geen gebruiker; naam en menu staan rechtsboven achter de avatar (zie Bovenbalk; [spec 060](../features/060-gebruikersmenu-rechtsboven/spec.md)). De hulpkaart uit het ontwerp ("Hulp nodig?", "Open handleiding") komt pas als er een handleiding is.
+- **Zijbalk** (donkergroen) met bovenaan het terminal-woordmerk `>_ portflow` / "coach dashboard" (in plaats van het Kompas-logo) en de menu-items (**afwijking:** zonder het kopje "Werkruimte", [spec 061](../features/061-zijbalk-inklappen/spec.md)): Overzicht, Studenten, Evaluaties (met teller), Aanwezigheid ([spec 071](../features/071-aanwezigheid/spec.md)), **Beheer** (een uitklapbare groep met Semesters, Gildes, Gildemeesters, Coaches, Projecten en Kolommen, in het ontwerp nog "Leerdoelen"; dicht, behalve op een pagina daarbinnen; [spec 002](../features/002-app-schil/spec.md), F17), Instellingen (**afwijking:** standaard staat Instellingen in het gebruikersmenu rechtsboven, [spec 061](../features/061-zijbalk-inklappen/spec.md); de gebruiker kiest in Instellingen › Menu of het in de zijbalk, rechtsboven of op beide plekken staat, [spec 069](../features/069-plek-instellingen-kiezen/spec.md); in de zijbalk als losse regel na Beheer). Onderaan een knop **Inklappen**: ingeklapt toont de zijbalk alleen icoontjes en klapt hij bij hover over de content uit; uitgeklapt neemt hij zijn eigen breedte in. De content gebruikt altijd de volle breedte naast de zijbalk, zonder maximale breedte, met links en rechts dezelfde marge ([spec 061](../features/061-zijbalk-inklappen/spec.md)). De groep Beheer en Coaches, Gildemeesters en Gildes staan niet in het ontwerp ([spec 007](../features/007-coaches/spec.md), [spec 006](../features/006-gildemeesters/spec.md)). **Afwijking:** onderaan staat geen gebruiker; naam en menu staan rechtsboven achter de avatar (zie Bovenbalk; [spec 060](../features/060-gebruikersmenu-rechtsboven/spec.md)). De hulpkaart uit het ontwerp ("Hulp nodig?", "Open handleiding") komt pas als er een handleiding is.
 - **Bovenbalk** met links het kruimelpad van de pagina (zie Paginakop) en rechts de verbindingsstatus van Portflow (een statusknop met gekleurde stip: grijs, blauw, groen, oranje of rood, en een paneel met details; zie [spec 003](../features/003-portflow-verbinden/spec.md)), daarnaast de knop **"Verversen"**, even hoog en even breed als de statusknop (260 × 52 pixels; een te lange onderregel wordt afgekapt met "…", de volledige tekst staat bij hover) en met dezelfde opbouw: "Verversen" met daaronder "Bijgewerkt om …" of de voortgang van het ophalen ([spec 005](../features/005-gegevens-ophalen/spec.md)), en de avatar van de gebruiker: zijn Portflow-profielfoto, anders zijn initialen. Een klik op de avatar opent een klein menu met de naam van de gebruiker, **Instellingen** ([spec 061](../features/061-zijbalk-inklappen/spec.md); tenzij de gebruiker koos voor alleen de zijbalk, [spec 069](../features/069-plek-instellingen-kiezen/spec.md)), de schakelaar **"Namen verbergen"** ([spec 033](../features/033-namen-verbergen/spec.md); dan staat er een paarse balk bovenaan), **"Dashboard afsluiten"** en het versienummer ([spec 020](../features/020-installatie/spec.md), I5; [spec 060](../features/060-gebruikersmenu-rechtsboven/spec.md)). Het belletje uit het ontwerp komt pas als er meldingen zijn.
 - **Paginakop:** **afwijking** van de ontwerpen (kopje, grote titel en uitleg boven de inhoud): de kop staat als kruimelpad links in de bovenbalk, bijvoorbeeld "Beheer › Studenten › Student bewerken"; pagina's buiten de menugroep Beheer tonen alleen hun titel. Er is geen uitlegzin. Het hele pad heeft één lettergrootte (22 px); de ouders ("Beheer", een link terug) en de scheidingstekens zijn gedempt grijs, de huidige pagina is donker en halfvet. De primaire knop (bijvoorbeeld "+ Nieuw project") staat rechts in de werkbalk boven de tabel, of rechtsboven de inhoud als er geen werkbalk is. Zo blijft er zoveel mogelijk ruimte voor de tabellen ([spec 002](../features/002-app-schil/spec.md), F8).
 
@@ -86,6 +86,21 @@ In het ontwerp heet dit scherm "Leerdoelen" ("De bouwstenen van je studentenover
 | Icoonvlak paars | `#EDEAF6` | signaalkaart evaluaties |
 | Icoonvlak oranje | `#F5EAE0` | signaalkaart zonder recente update |
 | Icoonvlak groen | `#E6F0E8` | signaalkaart actieve studenten |
+
+### Aanwezigheid
+
+Alleen voor de statussen van een bijeenkomst ([spec 071](../features/071-aanwezigheid/spec.md)); in `app.css` als `--st-…`. Naast de kleur staat altijd een naam, een letter of een tooltip.
+
+| Status | Waarde | Letter |
+|---|---|---|
+| Aanwezig | `#6BB384` | A |
+| Te laat | `#F0CF4A` | L (in het vakje de minuten) |
+| Online | `#7A52B3` | O |
+| Afgemeld | `#EA8F45` | F |
+| Ziekgemeld | `#EA8F45` met lichte strepen | Z |
+| Studieactiviteit | `#6A9BD8` | S |
+| Kwijt | `#C2402F` | K |
+| Nog niet ingevuld | `#ECEEEA` | – |
 
 <a id="niveaulabels"></a>
 ### Niveaulabels
@@ -173,6 +188,8 @@ Herbruikbare onderdelen uit de ontwerpen:
 - **Avatar-stapel**: overlappende avatars met initialen
 - **Weekgrafiek**: gestapelde staven per week (behaald / ingediend)
 - **Weekgrafiek van één student** ([spec 032](../features/032-studentpagina/spec.md)): per week een staaf van blokjes, één per evaluatie, met de vaardigheid en het niveau ("OC 1", "BD ?"); behaald in de kleur van de categorie (lichte tint), ingediend bij mij blauw; ingediend bij een collega niet getoond
+- **Vakjesrij** ([spec 071](../features/071-aanwezigheid/spec.md)): per student een rij vakjes van 16 × 22 px, één per bijeenkomst, met iets meer ruimte tussen twee weken; de namen blijven staan als de rij opzij schuift. Een klik op een status in de legenda dimt de andere vakjes
+- **Statusknoppen** ([spec 071](../features/071-aanwezigheid/spec.md)): aaneengesloten knoppen, één per status; de gekozen knop krijgt de kleur van de status. Slaat meteen op
 - **Updatebalk** ([spec 020](../features/020-installatie/spec.md), U2): een smalle balk onder de bovenbalk, zoals de demobanner, maar lichtblauw (`#E6ECF5` / `#2F4F86`): "Versie 1.3.0 is beschikbaar (je hebt 1.2.0)." met "Wat is er nieuw", "Nu bijwerken" (alleen in een installatie) en "Later". In Instellingen › Versie staat ook een knop "Nu bijwerken" die meteen controleert en een nieuwere versie aanbiedt (U6).
 
 ## Taal en toon

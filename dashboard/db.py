@@ -41,10 +41,10 @@ CREATE TABLE IF NOT EXISTS squads (
     is_demo   INTEGER NOT NULL DEFAULT 0
 );
 
--- Choice lists (spec 024): Invulling, Rol in de squad, and one list per choice column.
+-- Choice lists (spec 024): Invulling, Rol in de squad, Tribe (spec 072), and one list per choice column.
 CREATE TABLE IF NOT EXISTS choice_lists (
     id        INTEGER PRIMARY KEY,
-    kind      TEXT NOT NULL,                 -- 'track', 'squad_role' or 'column'
+    kind      TEXT NOT NULL,                 -- 'track', 'squad_role', 'tribe' or 'column'
     column_id INTEGER UNIQUE REFERENCES custom_columns(id) ON DELETE CASCADE
 );
 
@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS students (
     squad_id         INTEGER REFERENCES squads(id) ON DELETE SET NULL,
     squad_role_id    INTEGER REFERENCES choice_items(id) ON DELETE SET NULL,  -- rol in de squad (spec 024)
     track_id         INTEGER REFERENCES choice_items(id) ON DELETE SET NULL,  -- invulling (spec 024)
+    tribe_id         INTEGER REFERENCES choice_items(id) ON DELETE SET NULL,  -- tribe (spec 072)
     coach_id         INTEGER REFERENCES staff(id) ON DELETE SET NULL,
     portflow_user_id INTEGER,                -- Portflow's inviter.id (spec 004), unique per student
     has_access       INTEGER NOT NULL DEFAULT 1,  -- 0 = portfolio not shared (n/b)
@@ -280,6 +281,29 @@ CREATE TABLE IF NOT EXISTS notes (
     CHECK ((student_id IS NULL) != (squad_id IS NULL))
 );
 
+-- Spec 071: a meeting (bijeenkomst) with its own list of students; who takes part is recorded when
+-- it is made, so that a student who changes coach or guild does not change the past.
+CREATE TABLE IF NOT EXISTS meetings (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL,
+    date        TEXT NOT NULL,                     -- ISO date
+    start_time  TEXT NOT NULL,                     -- HH:MM
+    end_time    TEXT NOT NULL,
+    group_key   TEXT NOT NULL DEFAULT '',          -- the group it was made for (attendance.groups)
+    closed_at   TEXT                               -- F15: local ISO timestamp; NULL = open
+);
+
+CREATE TABLE IF NOT EXISTS attendance (
+    meeting_id   INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+    student_id   INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    status       TEXT,                             -- attendance.STATUSES; NULL = not filled in yet
+    minutes_late INTEGER,                          -- only with status 'late'; NULL = unknown ("?")
+    left_early   INTEGER NOT NULL DEFAULT 0,       -- only with status 'present'
+    note         TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (meeting_id, student_id)
+);
+CREATE INDEX IF NOT EXISTS idx_attendance_student ON attendance (student_id);
+
 -- Spec 040, F26: the assessor's own judgment per review request, kept when the advice is asked.
 CREATE TABLE IF NOT EXISTS ai_judgment (
     review_request_id  INTEGER PRIMARY KEY,
@@ -323,6 +347,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE students ADD COLUMN notes TEXT")
     if "is_hidden" not in columns:
         conn.execute("ALTER TABLE students ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0")   # spec 019, F4
+    if "tribe_id" not in columns:   # spec 072, F1
+        conn.execute("ALTER TABLE students ADD COLUMN tribe_id INTEGER REFERENCES choice_items(id) ON DELETE SET NULL")
     if "signature" not in {row["name"] for row in conn.execute("PRAGMA table_info(student_portfolios)")}:
         conn.execute("ALTER TABLE student_portfolios ADD COLUMN signature TEXT")   # spec 047
     evaluation_columns = {row["name"] for row in conn.execute("PRAGMA table_info(evaluations)")}
@@ -407,6 +433,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
         # Spec 048, F2: once, Open-ICT guilds still in the default colour get their LEF colour.
         apply_preset_colors(conn)
         conn.execute("INSERT INTO settings (key, value) VALUES (?, '1')", (S_PRESET_COLORS_APPLIED,))
+    from .tribes import adopt_own_column
+    adopt_own_column(conn)   # spec 072, F5
 
 
 def _table_exists(conn: sqlite3.Connection, name: str) -> bool:

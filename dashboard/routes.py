@@ -12,6 +12,7 @@ from flask import Blueprint, abort, current_app, redirect, render_template, requ
 from . import (choices, columns as column_data, demo, guilds, overview as overview_data, portflow_link, projects, reset,
                requests_to_review, semesters as semester_data, staff, student_edit, student_intake, summary, timeline)
 from . import browsers, db, evidence, evidence_files, feedback, hide_names, markdown_text, paths
+from . import attendance as attendance_data
 from . import notes as note_data
 from . import evaluations_layout, review_drafts, table_columns, workload   # specs 065, 055, 057, 068
 from .portflow_fetch import AUTO_REFRESH_CHOICES, auto_refresh_setting   # spec 063, F7
@@ -37,6 +38,9 @@ PAGES = [
      "show_add_student": True},
     {"endpoint": "evaluations", "path": "/evaluaties", "label": "Evaluaties", "icon": "clipboard",
      "title": "Evaluaties",
+     "placeholder": None},
+    {"endpoint": "attendance", "path": "/aanwezigheid", "label": "Aanwezigheid", "icon": "calendar-check",   # spec 071, F1
+     "title": "Aanwezigheid",
      "placeholder": None},
     {"endpoint": "notes", "path": "/notities", "label": "Notities", "icon": "pencil",   # spec 058, F1
      "title": "Notities",
@@ -67,7 +71,7 @@ PAGES = [
      "placeholder": None},   # spec 069: in the sidebar and/or the user menu, as the user chose
 ]
 # Spec 002, F17: the management pages sit in one collapsible group "Beheer", in this order.
-MENU_ORDER = ["overview", "evaluations", "notes",   # spec 058, F1: after Evaluaties, not under Beheer
+MENU_ORDER = ["overview", "evaluations", "attendance", "notes",   # spec 058, F1: after Evaluaties, not under Beheer
               "students", "semesters", "guilds", "guild_masters", "coaches", "squads", "columns",
               "choice_lists", "settings"]   # spec 018: no Beroepsrollen any more
 MANAGEMENT = {"students", "semesters", "guilds", "guild_masters", "coaches", "squads", "columns", "choice_lists"}
@@ -128,6 +132,7 @@ def shell_context():
         "settings_place": db.settings_place(current_app.config["DATABASE"]),   # spec 069
         "browser_missing": browsers.dashboard_choice(current_app.config["DATABASE"]).missing,   # spec 045, F10
         "notes_on": note_data.enabled(get_db()),                             # spec 058, F17
+        "attendance_on": attendance_data.enabled(get_db()),                  # spec 071, F2
     }
 
 
@@ -1077,6 +1082,7 @@ def settings_sections(args, portflow_state: str, browser_missing, update_availab
         "semesterperiode": bool(args.get("fout")),
         "ai-advies": args.get("model") == "ok" or args.get("laptop") == "ok",
         "notities": args.get("notities") == "ok",   # spec 058, F16
+        "aanwezigheid": bool(args.get("aanwezigheid")),   # spec 071, F2
         "overzicht": args.get("overzicht") == "ok" or args.get("kolommen", "").endswith("-overzicht"),   # spec 066, F1; 068
         "evaluaties": args.get("evaluaties") == "ok" or args.get("kolommen", "").endswith("-evaluaties"),   # spec 065, F1; 068
         "menu": args.get("menu") == "ok",   # spec 069, F4
@@ -1111,6 +1117,9 @@ def settings():
         semester_saved=saved,
         semester_error=request.args.get("fout", ""),
         notes_summary=note_data.settings_summary(conn), notes_saved=request.args.get("notities") == "ok",   # spec 058, F16
+        attendance_summary=attendance_data.settings_summary(conn), attendance_times=attendance_data.times(conn),   # spec 071, F2
+        attendance_parts=attendance_data.PARTS, attendance_saved=request.args.get("aanwezigheid") == "ok",
+        attendance_error=request.args.get("aanwezigheid_fout", ""),
         settings_places=db.SETTINGS_PLACES, menu_saved=request.args.get("menu") == "ok",   # spec 069
         evaluation_parts=evaluations_layout.shown(conn), evaluation_part_choices=evaluations_layout.PARTS,   # spec 065
         evaluation_swarm=evaluations_layout.SWARM, evaluations_summary=evaluations_layout.summary(evaluations_layout.shown(conn)),
@@ -1637,7 +1646,7 @@ def _with_message(target: str, message: str) -> str:
 def _student_form_from_request() -> dict:
     """The fields of the student form (spec 011, 016, 017) from the request."""
     form = {key: request.form.get(key, "") for key in (
-        "name", "student_number", "semester", "start_date", "squad_id", "track", "squad_role", "coach_id", "notes")}
+        "name", "student_number", "semester", "start_date", "squad_id", "track", "squad_role", "tribe", "coach_id", "notes")}
     # Spec 026: the custom columns ("kolom-<id>").
     form["custom"] = {key[6:]: value for key, value in request.form.items() if key.startswith("kolom-")}
     form["guilds"] = [{"guild_id": r, "guild_master_id": m} for r, m in

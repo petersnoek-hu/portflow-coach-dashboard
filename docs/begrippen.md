@@ -10,7 +10,9 @@ Gebruik deze termen overal op dezelfde manier: in specs, code en interface. Afko
 | **LEF** | Leveling-Education-Framework: het framework waarin de vaardigheden en niveaus zijn vastgelegd ([lef.hu.nl](https://lef.hu.nl)). LEF wordt gedeeld door Open-ICT, Duaal en de master HCAI |
 | **Sprint** | Periode van twee weken waarin studenten aan echte ICT-producten werken |
 | **Squad** | Ontwikkelteam van studenten (maximaal 7); alle studenten in een squad hebben dezelfde coach. Ook wel **projectgroep**; in de interface heet een squad **project** (bijvoorbeeld "02 Condor" of "19 Cuimed": squadnummer en naam). In de console-app heette deze kolom ten onrechte "Tribe". Zie [gegevensmodel.md](gegevensmodel.md#squad-project) |
-| **Tribe** | Leergemeenschap waarin meerdere squads samenkomen, bijvoorbeeld "Tribe Peter/David". Wordt in het dashboard niet bijgehouden |
+| **Tribe** | Leergemeenschap waarin meerdere squads samenkomen, bijvoorbeeld "Tribe Peter/David". In het dashboard een veld van de student ([spec 072](../features/072-tribe/spec.md)). "Mijn tribe" is de tribe van de eigen coachstudenten |
+| **Bijeenkomst** | Moment op één dag, met een naam, een begin- en eindtijd en een eigen lijst studenten, waarvan de aanwezigheid wordt bijgehouden; bijvoorbeeld van een tribe of een gilde ([spec 071](../features/071-aanwezigheid/spec.md)) |
+| **Aanwezigheidsstatus** | Een van de zeven: Aanwezig, Te laat (met minuten), Online, Afgemeld, Ziekgemeld, Studieactiviteit of Kwijt; of nog leeg. **Op school** is aanwezig plus te laat; online telt daar niet bij ([spec 071](../features/071-aanwezigheid/spec.md), F5a) |
 | **Rol in de squad** | Scrumrol van een student: **PO** (product owner), **SM** (scrum master), **2ePO**, **2eSM** (tweede PO of SM) |
 | **Leerteam** | Team waarin studenten samen leren (genoemd in LEF, naast squad, tribe en gilde) |
 | **Beroepsrol** | ICT-beroep waarin de student zich ontwikkelt. Een student heeft nul of meer beroepsrollen, en daarmee gildes, zonder volgorde of "primair" ([spec 016](../features/016-gildes-van-een-student/spec.md)). Elke beroepsrol heeft precies één gilde; in het dashboard is de beroepsrol een veld van het gilde ([spec 018](../features/018-beroepsrol-in-gilde/spec.md)). Zie [beroepsrollen.md](beroepsrollen.md) |
@@ -137,6 +139,9 @@ De code is Engelstalig, de interface Nederlands. Gebruik deze vertalingen, zodat
 | Feedbackvraag, opmerking, reactie | `feedback_request`, `remark` (in Portflow `comment`), `reply` |
 | Peilmoment, kleurschema | `moment`, `level_scheme` |
 | Notitie (pagina Notities, over een student of project) | `note`, tabel `notes` ([spec 058](../features/058-notities/spec.md)); niet hetzelfde als het veld Notities van een student (`students.notes`) |
+| Tribe (veld van de student) | `tribe` (een keuze: `tribe_id`) |
+| Bijeenkomst | `meeting`, tabel `meetings` |
+| Aanwezigheid, aanwezigheidsstatus | `attendance`; status `present`, `late`, `online`, `excused`, `sick`, `study`, `absent` (Kwijt); leeg = `NULL` |
 | Coach of gildemeester in de beheerde lijst (een persoon met rollen) | `staff` (`staff_member`) |
 | Gegevens ophalen, verversen | `fetch`, `refresh` |
 | Openstaande evaluatie (`?`) | `pending_evaluation` |

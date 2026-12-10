@@ -1,15 +1,16 @@
 """Choice lists (spec 024): simple ordered lists of items with a code and a description.
 
-Used for Invulling (students.track_id), Rol in de squad (students.squad_role_id) and the
-list of each choice column (custom_values.value holds the item id). The Open-ICT values are
+Used for Invulling (students.track_id), Rol in de squad (students.squad_role_id), Tribe
+(students.tribe_id, spec 072) and the list of each choice column (custom_values.value holds the item id). The Open-ICT values are
 taken from docs/gegevensmodel.md and docs/begrippen.md; this is the only place in the code.
 """
 
 import sqlite3
 
-TRACK, SQUAD_ROLE, COLUMN = "track", "squad_role", "column"
-LIST_NAMES = {TRACK: "Invulling", SQUAD_ROLE: "Rol in de squad"}
-ANCHORS = {TRACK: "invulling", SQUAD_ROLE: "rol"}   # spec 024, G4: the pencils go here
+TRACK, SQUAD_ROLE, TRIBE, COLUMN = "track", "squad_role", "tribe", "column"
+LIST_NAMES = {TRACK: "Invulling", SQUAD_ROLE: "Rol in de squad", TRIBE: "Tribe"}   # the fixed lists, in order
+STUDENT_COLUMNS = {TRACK: "track_id", SQUAD_ROLE: "squad_role_id", TRIBE: "tribe_id"}
+ANCHORS = {TRACK: "invulling", SQUAD_ROLE: "rol", TRIBE: "tribe"}   # spec 024, G4: the pencils go here
 
 # L5, L6: the Open-ICT standard (code, description).
 STANDARD = {
@@ -37,8 +38,9 @@ IMPORT_TRACKS = {"stage": "Stage", "minor": "Minor"}
 # Lists -------------------------------------------------------------------------------------
 
 def ensure_lists(conn: sqlite3.Connection) -> None:
-    """Invulling and Rol always exist; a new (or emptied) database gets the Open-ICT items (L6)."""
-    for kind in (TRACK, SQUAD_ROLE):
+    """Invulling, Rol and Tribe always exist; a new (or emptied) database gets the Open-ICT items
+    (L6). Tribe has no standard items and starts empty (spec 072, F1)."""
+    for kind in LIST_NAMES:
         if conn.execute("SELECT 1 FROM choice_lists WHERE kind = ?", (kind,)).fetchone() is None:
             list_id = conn.execute("INSERT INTO choice_lists (kind) VALUES (?)", (kind,)).lastrowid
             add_standard(conn, list_id)
@@ -94,17 +96,16 @@ def usage(conn: sqlite3.Connection, item_id: int) -> int:
     if row["kind"] == COLUMN:
         return conn.execute("SELECT COUNT(*) FROM custom_values WHERE column_id = ? AND value = ?",
                             (row["column_id"], str(item_id))).fetchone()[0]
-    column = "track_id" if row["kind"] == TRACK else "squad_role_id"
-    return conn.execute(f"SELECT COUNT(*) FROM students WHERE {column} = ?", (item_id,)).fetchone()[0]
+    return conn.execute(f"SELECT COUNT(*) FROM students WHERE {STUDENT_COLUMNS[row['kind']]} = ?", (item_id,)).fetchone()[0]
 
 
 def all_lists(conn: sqlite3.Connection) -> list[dict]:
-    """L1: Invulling, Rol, then one list per choice column (in column order)."""
+    """L1: Invulling, Rol, Tribe, then one list per choice column (in column order)."""
     result = []
-    for kind in (TRACK, SQUAD_ROLE):
+    for kind in LIST_NAMES:
         lid = list_id(conn, kind)
         result.append({"id": lid, "kind": kind, "name": LIST_NAMES[kind], "anchor": ANCHORS[kind],
-                       "standard": True, "entries": items(conn, lid)})
+                       "standard": kind in STANDARD, "entries": items(conn, lid)})
     for column in conn.execute("SELECT c.id, c.name, l.id AS list_id FROM custom_columns c "
                                "JOIN choice_lists l ON l.column_id = c.id ORDER BY c.position, c.id").fetchall():
         lid = column["list_id"]

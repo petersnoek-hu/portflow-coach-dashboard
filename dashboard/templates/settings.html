@@ -248,6 +248,33 @@
   </div>
 </details>
 
+{# Spec 071, F2, F2a: attendance on or off (on by default) and the standard times of a new meeting. #}
+<details class="card setting" id="aanwezigheid"{{ opened('aanwezigheid') }}>
+  {{ head("aanwezigheid", "Aanwezigheid", "calendar-check", attendance_summary) }}
+  <div class="setting-body">
+  <form method="post" action="{{ url_for('pages.save_attendance_setting') }}" class="settings-form">
+    <label class="checkbox">
+      <input type="checkbox" name="aan" value="1" {% if attendance_on %}checked{% endif %}>
+      Aanwezigheid gebruiken
+      <span class="muted">Uitgezet verdwijnt het menu-item. Wat je hebt ingevuld, blijft bewaard.</span>
+    </label>
+    <h3 class="setting-subtitle">Standaardtijden</h3>
+    <p class="muted">Een nieuwe bijeenkomst begint met deze tijden. Per bijeenkomst kun je ze aanpassen; bestaande bijeenkomsten veranderen niet mee.</p>
+    {% if attendance_error %}<p class="panel-message" role="alert">{{ attendance_error }}</p>{% endif %}
+    <div class="att-times">
+      {% for part, label in attendance_parts.items() %}
+      <span>{{ label }}</span>
+      <input type="time" name="{{ part }}_start" value="{{ attendance_times[part][0] }}" aria-label="{{ label }}, begin" required>
+      <span>tot</span>
+      <input type="time" name="{{ part }}_end" value="{{ attendance_times[part][1] }}" aria-label="{{ label }}, eind" required>
+      {% endfor %}
+    </div>
+    <div><button class="button button-secondary" type="submit">Opslaan</button>
+      {% if attendance_saved %}<span class="ai-ok" role="status">✓ Opgeslagen</span>{% endif %}</div>
+  </form>
+  </div>
+</details>
+
 {# Spec 069: where the menu item Instellingen is. #}
 <details class="card setting" id="menu"{{ opened('menu') }}>
   {{ head("menu", "Menu", "list", "Instellingen " ~ dict(settings_places)[settings_place]) }}

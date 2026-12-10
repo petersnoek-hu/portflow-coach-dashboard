@@ -57,6 +57,13 @@
     </select>
   </label>
 
+  <label>Tribe{# spec 072, F2 #}
+    <select name="tribe">
+      <option value="">Geen</option>
+      {% for id, code, name in options.tribes %}<option value="{{ id }}" {% if form.tribe == id %}selected{% endif %}>{{ code }}{% if name %} · {{ name }}{% endif %}</option>{% endfor %}
+    </select>
+    {% if not options.tribes %}<span class="muted">Er zijn nog geen tribes. <a href="{{ url_for('pages.choice_lists', _anchor='tribe') }}">Tribe toevoegen</a></span>{% endif %}
+  </label>
   <label>Coach
     <select name="coach_id">
       <option value="">Geen</option>

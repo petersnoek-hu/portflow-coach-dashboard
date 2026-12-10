@@ -537,7 +537,7 @@ class TestStudentList(PagesTestCase):  # spec 010
         html = self.html("/studenten")
         self.assertIn('<h1 class="crumb-title">Studenten</h1>', html)   # spec 002, F8: no intro any more
         heads = re.findall(r'<button type="button">([^<]+)</button></th>', html.split("</thead>")[0])
-        self.assertEqual(heads, ["Student", "Semester", "Project", "Invulling", "Rol", "Gilde",
+        self.assertEqual(heads, ["Student", "Semester", "Project", "Tribe", "Invulling", "Rol", "Gilde",   # Tribe: spec 072
                                  "Coach", "Coach (volledig)", "Gildemeester",
                                  "Gildemeester (volledig)", "Portflow", "Aanwezigheid", "Notitie"])   # spec 024: custom columns
         self.assertNotIn('class="level level-', html)
@@ -546,6 +546,7 @@ class TestStudentList(PagesTestCase):  # spec 010
         # Spec 022: most cells are lists now; the chosen option is the value.
         cells = [", ".join(re.findall(r"<option [^>]*selected>([^<]*)</option>", c)) or re.sub(r"<[^>]+>", "", c).strip()
                  for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
+        self.assertTrue(cells.pop(2).startswith("–"))   # spec 072: no tribe
         self.assertEqual(cells, ["Sem 3", "Stichting Verzonnen Zorg - Horizon (04)", "Open projecten", "SM", "FE",
                                  "Marieke", "Marieke Ploeg", "Joost", "Joost Hendriks", "Niet gekoppeld",
                                  "%", ""])   # spec 024: the custom columns (the values are in the input fields)
@@ -558,7 +559,7 @@ class TestStudentList(PagesTestCase):  # spec 010
         self.load_demo()
         html = self.html("/studenten")
         self.assertIn('aria-label="Kolommen kiezen"', html)
-        self.assertEqual(len(re.findall(r'name="kolom" value="(\w+)" checked', html)), 8)
+        self.assertEqual(len(re.findall(r'name="kolom" value="(\w+)" checked', html)), 9)   # with Tribe, spec 072
         # Spec 006, F21: the full-name columns are off by default.
         self.assertIn("hide-col-coachfull hide-col-guildmasterfull", html)
         self.assertNotIn("hide-col-track", html)

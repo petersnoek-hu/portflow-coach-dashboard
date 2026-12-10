@@ -618,7 +618,7 @@ const live = (() => {
       table.querySelectorAll("thead th").forEach((other) => other.removeAttribute("aria-sort"));
       th.setAttribute("aria-sort", ascending ? "ascending" : "descending");
       const key = th.dataset.sort.replace(/[-_]([a-z])/g, (_, c) => c.toUpperCase());
-      const byData = ["name", "guild", "coach", "coachFull", "guildMaster", "guildMasterFull", "track"].includes(key);
+      const byData = ["name", "guild", "coach", "coachFull", "guildMaster", "guildMasterFull", "track", "tribe"].includes(key);
       table.querySelectorAll(".table-group").forEach((group) => {
         const rows = Array.from(group.querySelectorAll(".student-row"));
         rows.sort((a, b) => {
@@ -1528,4 +1528,432 @@ const live = (() => {
     data.set("stand", compact ? "compact" : "uitgebreid");
     fetch(foldForm.action, { method: "POST", body: data, headers: { "X-Requested-With": "fetch" } });
   });
+})();
+
+// Aanwezigheid (spec 071) ---------------------------------------------------------------------------
+
+(() => {
+  "use strict";
+  document.documentElement.classList.add("js");   // the parts of these pages that need JavaScript (.att-js)
+  const asFetch = { "X-Requested-With": "fetch" };
+
+  // Choosing the students of a meeting (F9c): the form with tick boxes of the server in a popup, with
+  // the chosen students on the right. `start` are the ids ticked at the beginning (a new meeting);
+  // `done(ids, names)` gets the choice; without it the form is sent (an existing meeting).
+  async function pickStudents(url, start, done, cancelled) {
+    const response = await fetch(url, { headers: asFetch });
+    if (!response.ok) throw new Error(String(response.status));
+    const dialog = document.createElement("dialog");
+    dialog.className = "att-dialog";
+    dialog.setAttribute("aria-label", "Studenten kiezen");
+    dialog.innerHTML = await response.text();
+    document.body.append(dialog);
+    const form = dialog.querySelector("form");
+    const find = (name) => form.querySelector(`[data-pick-${name}]`);
+    const rows = Array.from(form.querySelectorAll("[data-pick-student]")).map((row) => {
+      const box = row.querySelector("input");
+      if (start) box.checked = start.includes(box.value);
+      return { row, box, name: row.querySelector("span").textContent, was: box.dataset.was, before: box.checked };
+    });
+    const byName = [...rows].sort((a, b) => a.name.localeCompare(b.name, "nl"));
+    const anyBefore = rows.some((r) => r.before);
+    const make = (tag, props, ...children) => {
+      const el = Object.assign(document.createElement(tag), props);
+      el.append(...children);
+      return el;
+    };
+    const set = (r, on) => { r.box.checked = on; refresh(); };
+
+    function refresh() {
+      form.querySelectorAll("[data-pick-block]").forEach((block) => {
+        const all = Array.from(block.querySelectorAll("[data-pick-student]:not([hidden]) input"));
+        const on = all.filter((box) => box.checked).length;
+        const head = block.querySelector("[data-pick-all]");
+        head.checked = all.length > 0 && on === all.length;
+        head.indeterminate = on > 0 && on < all.length;
+        block.querySelector("[data-pick-count]").textContent = on ? `${on} van ${all.length}` : all.length;
+        block.hidden = all.length === 0;
+      });
+      const chosen = byName.filter((r) => r.box.checked);
+      const gone = byName.filter((r) => r.before && !r.box.checked);
+      find("total").textContent = chosen.length;
+      find("clear").hidden = chosen.length === 0;
+      const list = find("chosen");
+      list.replaceChildren();
+      if (gone.length) {   // on top, so that a mistake is put back at once
+        list.append(make("div", { className: "att-pick-off" }, make("b", { textContent: `Losgekoppeld ${gone.length}` }),
+          ...gone.map((r) => make("div", { className: "att-pick-row" }, make("span", { textContent: r.name }),
+            make("span", { className: "muted", textContent: r.was ? `was ${r.was}` : "" }),
+            make("button", { type: "button", className: "link-button", textContent: "Terugzetten", onclick: () => set(r, true) })))));
+      }
+      chosen.forEach((r) => list.append(make("div", { className: "att-pick-row" }, make("span", { textContent: r.name }),
+        ...(anyBefore && !r.before ? [make("span", { className: "tag", textContent: "nieuw" })] : []),
+        make("button", { type: "button", className: "att-pick-x", textContent: "×", title: "Loskoppelen", ariaLabel: `${r.name} loskoppelen`, onclick: () => set(r, false) }))));
+      if (!chosen.length) list.append(make("p", { className: "muted att-pick-none", textContent: "Vink links studenten aan, of zoek een naam en druk op Enter." }));
+      const lost = gone.filter((r) => r.was).length;
+      find("note").textContent = lost ? `Van ${lost === 1 ? "1 student" : `${lost} studenten`} vervalt de ingevulde status.` : "";
+      const ok = find("ok");
+      ok.textContent = `${done ? "Klaar" : "Opslaan"} (${chosen.length})`;
+      ok.disabled = chosen.length === 0;
+    }
+    function filter() {
+      const text = find("search").value.trim().toLowerCase();
+      const group = find("group").value;
+      rows.forEach(({ row }) => {
+        row.hidden = !(row.dataset.search.includes(text) && (!group || row.dataset.groups.split(" ").includes(group)));
+      });
+      find("nobody").hidden = rows.some(({ row }) => !row.hidden);
+      refresh();
+    }
+    const close = () => { dialog.close(); dialog.remove(); };
+    const cancel = () => { close(); if (cancelled) cancelled(); };
+    find("search").addEventListener("input", filter);
+    find("group").addEventListener("change", filter);
+    find("clear").addEventListener("click", () => { rows.forEach((r) => { r.box.checked = false; }); refresh(); });
+    find("search").addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      const first = event.target.value.trim() && rows.find((r) => !r.row.hidden && !r.box.checked);
+      if (first) { first.box.checked = true; event.target.value = ""; filter(); }
+    });
+    form.addEventListener("change", (event) => {
+      if (event.target.matches("[data-pick-all]")) {
+        event.target.closest("[data-pick-block]").querySelectorAll("[data-pick-student]:not([hidden]) input")
+          .forEach((box) => { box.checked = event.target.checked; });
+      }
+      if (event.target.type === "checkbox") refresh();
+    });
+    form.addEventListener("click", (event) => {
+      if (event.target.closest("[data-pick-cancel]")) { event.preventDefault(); cancel(); }
+    });
+    dialog.addEventListener("click", (event) => { if (event.target === dialog) cancel(); });   // next to the popup
+    dialog.addEventListener("cancel", (event) => { event.preventDefault(); cancel(); });
+    dialog.addEventListener("keydown", (event) => event.stopPropagation());   // Escape closes only the popup
+    form.addEventListener("submit", (event) => {
+      if (!done) return;
+      event.preventDefault();
+      const chosen = byName.filter((r) => r.box.checked);
+      close();
+      done(chosen.map((r) => r.box.value), new Map(byName.map((r) => [r.box.value, r.name])));
+    });
+    filter();
+    dialog.showModal();
+    find("search").focus();
+  }
+
+  // The form for a new meeting (F9-F9d), in the side panel or on its own page.
+  function newMeeting(form) {
+    const group = form.elements.groep;
+    const name = form.elements.naam;
+    const hand = group.querySelector("[data-hand]");
+    const option = () => group.selectedOptions[0];
+    const baseIds = () => option().dataset.ids.split(",").filter(Boolean);
+    let own = name.value !== option().dataset.name;   // a name the user typed stays (F9a)
+    let names = new Map();
+    let ids = form.elements.studenten.value ? form.elements.studenten.value.split(",") : baseIds();
+    let previous = group.value;
+    hand.hidden = false;
+    hand.disabled = false;
+    const show = () => {
+      const base = baseIds();
+      const added = ids.filter((id) => !base.includes(id)).length;
+      const removed = base.filter((id) => !ids.includes(id)).length;
+      const manual = option() === hand;
+      const changed = !manual && (added || removed);
+      const note = changed ? ` (${[added && `${added} toegevoegd`, removed && `${removed} losgekoppeld`].filter(Boolean).join(", ")})` : "";
+      form.querySelector("[data-picked]").hidden = false;
+      form.querySelector("[data-picked] span").textContent = `${ids.length} student${ids.length === 1 ? "" : "en"}${note}`;
+      form.elements.studenten.value = manual || changed ? ids.join(",") : "";
+      const chips = form.querySelector("[data-names]");
+      chips.hidden = !((manual || changed) && ids.length && ids.length <= 14 && names.size);
+      chips.replaceChildren(...(chips.hidden ? [] : ids.map((id) => {
+        const chip = document.createElement("span");
+        const drop = Object.assign(document.createElement("button"), { type: "button", textContent: "×", ariaLabel: `${names.get(id)} loskoppelen` });
+        drop.addEventListener("click", () => { ids = ids.filter((other) => other !== id); show(); });
+        chip.append(names.get(id), drop);
+        return chip;
+      })));
+      form.querySelector("[type=submit]").disabled = ids.length === 0;
+      form.querySelectorAll("[data-begin]").forEach((button) => button.setAttribute("aria-pressed",
+        String(button.dataset.begin === form.elements.begin.value && button.dataset.end === form.elements.eind.value)));
+    };
+    const pick = (start, undo) => pickStudents(form.dataset.picker, start, (chosen, all) => { ids = chosen; names = all; previous = group.value; show(); }, undo)
+      .catch(() => { if (undo) undo(); });
+    const rename = () => { if (!own) name.value = option().dataset.name; };
+    group.addEventListener("change", () => {
+      if (option() === hand) {
+        rename();
+        pick([], () => { group.value = previous; rename(); show(); });
+        return;
+      }
+      previous = group.value;
+      ids = baseIds();
+      rename();
+      show();
+    });
+    name.addEventListener("input", () => { own = name.value.trim() !== ""; });
+    form.querySelector("[data-att-pick]").addEventListener("click", () => pick(ids));
+    form.querySelector("[data-parts]").hidden = false;
+    form.querySelector("[data-parts]").addEventListener("click", (event) => {
+      const part = event.target.closest("[data-begin]");
+      if (!part) return;
+      form.elements.begin.value = part.dataset.begin;
+      form.elements.eind.value = part.dataset.end;
+      show();
+    });
+    form.addEventListener("change", (event) => { if (["begin", "eind"].includes(event.target.name)) show(); });
+    show();
+  }
+  document.querySelectorAll("[data-att-form]").forEach(newMeeting);
+
+  const panel = document.getElementById("feedback-panel");
+  const openPanel = (html) => {
+    const body = panel.querySelector(".side-panel-body");
+    body.innerHTML = html;
+    const form = body.querySelector("[data-att-form]");
+    newMeeting(form);
+    form.querySelector("[data-att-cancel]").addEventListener("click", (event) => { event.preventDefault(); panel.hidden = true; });
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      form.querySelector("[type=submit]").disabled = true;   // one click, one meeting
+      fetch(form.action, { method: "POST", body: new FormData(form), headers: asFetch })
+        .then(async (response) => {
+          if (response.status === 201) location.href = (await response.json()).href;
+          else if (response.status === 400) openPanel(await response.text());
+          else throw new Error(String(response.status));
+        })
+        .catch(() => {
+          form.prepend(Object.assign(document.createElement("p"), { className: "panel-message", role: "alert", textContent: "Maken is niet gelukt; probeer het opnieuw." }));
+          form.querySelector("[type=submit]").disabled = false;
+        });
+    });
+  };
+  document.querySelector("[data-att-new]")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    const link = event.currentTarget;
+    panel.querySelector("h2").textContent = "Nieuwe bijeenkomst";
+    panel.querySelector(".side-panel-body").textContent = "Laden…";
+    panel.hidden = false;
+    fetch(link.href, { headers: asFetch })
+      .then((response) => (response.ok ? response.text() : Promise.reject(response.status)))
+      .then((html) => { openPanel(html); panel.querySelector("select").focus(); })
+      .catch(() => { location.href = link.href; });
+  });
+
+  // The page Aanwezigheid: choices apply at once, the newest meetings are in view (F4b), a meeting of
+  // today goes when its end has passed (F7), highlighting (F8) and the tooltip (F6).
+  const choices = document.getElementById("att-choices");
+  if (choices) {
+    Array.from(choices.elements).forEach((field) => field.addEventListener("change", () => choices.submit()));
+    const scroll = document.getElementById("att-scroll");
+    if (scroll) scroll.scrollLeft = scroll.scrollWidth;
+    const clean = () => {
+      const now = new Date();
+      const two = (n) => String(n).padStart(2, "0");
+      const moment = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}`;
+      const section = document.querySelector(".att-today");
+      section?.querySelectorAll("[data-until]").forEach((row) => { if (`${row.dataset.day} ${row.dataset.until}` <= moment) row.remove(); });
+      if (section && !section.querySelector("[data-until]")) section.remove();
+    };
+    setInterval(clean, 20000);
+    document.addEventListener("visibilitychange", clean);
+
+    const card = document.getElementById("att-card");
+    card.querySelectorAll("[data-highlight]").forEach((chip) => chip.addEventListener("click", () => {
+      const on = chip.getAttribute("aria-pressed") !== "true";
+      card.querySelectorAll("[data-highlight]").forEach((other) => other.setAttribute("aria-pressed", String(on && other === chip)));
+      card.classList.toggle("is-highlighting", on);
+      card.querySelectorAll(".att-cell").forEach((cell) => cell.classList.toggle("is-hit", on && cell.classList.contains(`st-${chip.dataset.highlight}`)));
+    }));
+
+    const tip = Object.assign(document.createElement("div"), { className: "att-tip", hidden: true });
+    document.body.append(tip);
+    card.addEventListener("mouseover", (event) => {
+      const target = event.target.closest(".att-cell[title], .att-h[title], .att-cell[data-tip], .att-h[data-tip]");
+      tip.hidden = !target;
+      if (!target) return;
+      if (target.title) {   // instead of the browser's own tooltip, which comes late
+        target.dataset.tip = target.title;
+        target.setAttribute("aria-label", target.title.replaceAll("\n", ", "));
+        target.removeAttribute("title");
+      }
+      const [first, ...rest] = target.dataset.tip.split("\n");
+      tip.replaceChildren(Object.assign(document.createElement("b"), { textContent: first }), `\n${rest.join("\n")}`);
+      const box = target.getBoundingClientRect();
+      tip.style.left = `${Math.max(8, Math.min(innerWidth - tip.offsetWidth - 10, box.left))}px`;
+      tip.style.top = `${box.bottom + 8 + tip.offsetHeight > innerHeight ? box.top - tip.offsetHeight - 8 : box.bottom + 8}px`;
+    });
+    card.addEventListener("mouseleave", () => { tip.hidden = true; });
+    scroll?.addEventListener("scroll", () => { tip.hidden = true; });
+  }
+
+  // The page of one meeting (F10-F15): every change is saved at once; the server answers with what is
+  // stored (the minutes of Te laat come from there).
+  const list = document.getElementById("att-list");
+  if (!list) return;
+  const rows = Array.from(list.querySelectorAll("[data-att-row]"));
+  const saved = document.querySelector("[data-att-saved]");
+  const report = (text, failed = false) => {
+    saved.classList.toggle("is-failed", failed);
+    saved.lastElementChild.textContent = text;
+  };
+  let waiting = 0;
+  const queue = new Map();   // per student: changes go one after the other
+
+  const draw = (row) => {
+    const status = row.dataset.status;
+    row.querySelectorAll("[data-set]").forEach((button) => {
+      const on = button.dataset.set === status;
+      button.className = on ? `is-chosen st-${status}` : "";
+      button.setAttribute("aria-pressed", String(on));
+    });
+    row.querySelector("[data-minutes]").hidden = status !== "late";
+    row.querySelector("[data-early]").hidden = status !== "present";
+    row.querySelector(".att-note input").placeholder = { study: "Welke activiteit?", online: "Waarom online?" }[status] || "Toelichting";
+  };
+  const fill = (row, data) => {
+    row.dataset.status = data.status;
+    const minutes = row.querySelector("[data-minutes] input");
+    if (document.activeElement !== minutes) minutes.value = data.minutes ?? "";
+    const early = row.querySelector(".att-early");
+    early.classList.toggle("is-on", data.left_early);
+    early.setAttribute("aria-pressed", String(data.left_early));
+    draw(row);
+    count();
+  };
+  const count = () => {
+    const show = list.dataset.show;
+    const counts = {};
+    let visible = 0;
+    rows.forEach((row) => {
+      const status = row.dataset.status || "empty";
+      counts[status] = (counts[status] || 0) + 1;
+      row.hidden = Boolean(show) && status !== show;
+      if (!row.hidden) visible += 1;
+    });
+    list.querySelectorAll("[data-show-status]").forEach((chip) => {
+      const key = chip.dataset.showStatus;
+      chip.querySelector("b").textContent = key ? counts[key] || 0 : rows.length;
+      chip.classList.toggle("is-on", key === show);
+    });
+    list.querySelectorAll(".att-people tbody").forEach((body) => { body.hidden = !body.querySelector("[data-att-row]:not([hidden])"); });
+    list.querySelector("[data-att-rest]").hidden = !counts.empty;
+    list.querySelector("[data-rest-count]").textContent = counts.empty || 0;
+    const nobody = list.querySelector("[data-att-nobody]");
+    nobody.hidden = visible > 0;
+    nobody.textContent = show === "empty" ? "Iedereen is ingevuld." : "Geen studenten met deze status.";
+  };
+  const save = (row, values) => {
+    waiting += 1;
+    report("Opslaan…");
+    const job = (queue.get(row) || Promise.resolve()).then(() => fetch(row.dataset.action, { method: "POST", body: new URLSearchParams(values), headers: asFetch }))
+      .then(async (response) => {
+        if (!response.ok && response.status !== 400) throw new Error(String(response.status));
+        fill(row, await response.json());   // 400: a number of minutes that cannot be; show what is stored
+        waiting -= 1;
+        if (!response.ok) report("Vul een aantal minuten in van 1 tot en met 600.", true);
+        else if (!waiting) report("Opgeslagen");
+      })
+      .catch(() => { waiting -= 1; report("Opslaan is niet gelukt. Laad de pagina opnieuw.", true); });
+    queue.set(row, job);
+  };
+  let current = null;
+  const choose = (row, scroll = true) => {
+    current?.classList.remove("is-current");
+    current = row;
+    current?.classList.add("is-current");
+    if (scroll) current?.scrollIntoView({ block: "nearest" });
+  };
+  const setStatus = (row, status) => {
+    row.dataset.status = status;
+    draw(row);   // at once; the numbers follow with the answer
+    save(row, { status });
+  };
+  const next = (row, step) => {
+    const shown = rows.filter((r) => !r.hidden || r === row);
+    return shown[Math.min(shown.length - 1, Math.max(0, shown.indexOf(row) + step))];
+  };
+
+  list.addEventListener("submit", (event) => {
+    const row = event.target.closest("[data-att-row]");
+    if (!row) return;
+    event.preventDefault();
+    const button = event.submitter;
+    if (button?.dataset.set) {
+      choose(row, false);
+      setStatus(row, row.dataset.status === button.dataset.set ? "" : button.dataset.set);
+    } else if (button?.name === "eerder_weg") {
+      save(row, { eerder_weg: button.classList.contains("is-on") ? "0" : "1" });
+    } else {
+      document.activeElement?.blur();   // Enter in a field: its change event saves
+    }
+  });
+  list.addEventListener("change", (event) => {
+    const row = event.target.closest("[data-att-row]");
+    if (row && ["minuten", "toelichting"].includes(event.target.name)) save(row, { [event.target.name]: event.target.value });
+    if (event.target.matches("[data-att-group]")) event.target.form.submit();
+  });
+  list.addEventListener("focusin", (event) => {
+    const row = event.target.closest("[data-att-row]");
+    if (row && event.target.matches("input")) choose(row, false);
+  });
+  list.addEventListener("click", (event) => {
+    const step = event.target.closest("[data-step]");
+    if (step) {
+      const input = step.parentElement.querySelector("input");
+      input.value = Math.min(600, Math.max(1, (Number.parseInt(input.value, 10) || 0) + Number(step.dataset.step)));
+      save(step.closest("[data-att-row]"), { minuten: input.value });
+    }
+    const chip = event.target.closest("[data-show-status]");
+    if (chip) {
+      event.preventDefault();
+      list.dataset.show = chip.dataset.showStatus;
+      count();
+    }
+  });
+  document.addEventListener("keydown", (event) => {   // F14
+    if (event.metaKey || event.ctrlKey || event.altKey || event.target.closest("input, select, textarea, dialog, .side-panel")) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const first = rows.find((row) => !row.hidden);
+      choose(current && !current.hidden ? next(current, event.key === "ArrowDown" ? 1 : -1) : first);
+      return;
+    }
+    if (!current) return;
+    if (event.key === "Backspace") {
+      event.preventDefault();
+      if (current.dataset.status) setStatus(current, "");
+      return;
+    }
+    const button = event.key.length === 1 && current.querySelector(`[data-key="${CSS.escape(event.key.toUpperCase())}"]`);
+    if (!button) return;
+    event.preventDefault();
+    const row = current;
+    choose(next(row, 1));
+    if (row.dataset.status !== button.dataset.set) setStatus(row, button.dataset.set);
+  });
+
+  const details = document.querySelector("[data-att-meeting]");
+  const saveDetails = () => {
+    report("Opslaan…");
+    fetch(details.action, { method: "POST", body: new FormData(details), headers: asFetch })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) { report(data.error, true); return; }
+        document.querySelector(".crumb-title").textContent = data.title;
+        details.elements.naam.value = data.name;
+        report("Opgeslagen");
+      })
+      .catch(() => report("Opslaan is niet gelukt. Laad de pagina opnieuw.", true));
+  };
+  details.addEventListener("change", saveDetails);
+  details.addEventListener("submit", (event) => { event.preventDefault(); document.activeElement?.blur(); });
+  document.querySelector("[data-att-students]").addEventListener("click", (event) => {
+    event.preventDefault();
+    const link = event.currentTarget;
+    pickStudents(link.href, null, null).catch(() => { location.href = link.href; });
+  });
+  // From a box on Aanwezigheid (F6): that student is the current one.
+  const target = document.getElementById(location.hash.slice(1));
+  if (target?.matches("[data-att-row]")) { choose(target, false); target.scrollIntoView({ block: "center" }); }
 })();

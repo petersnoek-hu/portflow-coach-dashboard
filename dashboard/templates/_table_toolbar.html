@@ -54,6 +54,15 @@
         {% for s in t.options.semesters %}<option value="{{ s }}" {% if t.args.semester == s|string %}selected{% endif %}>Semester {{ s }}</option>{% endfor %}
       </select>
     </label>
+    {% if t.options.tribes %}{# spec 072, F6: only when there are tribes #}
+    <label class="select">
+      <span class="visually-hidden">Tribe</span>
+      <select name="tribe">
+        <option value="">Alle tribes</option>
+        {% for tribe, label in t.options.tribes %}<option value="{{ tribe }}" {% if t.args.tribe == tribe %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
     <label class="select">
       <span class="visually-hidden">Invulling</span>
       <select name="invulling">

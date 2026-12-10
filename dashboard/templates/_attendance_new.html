@@ -1,0 +1,33 @@
+{# Spec 071, F9-F9d: the form for a new meeting, in the side panel or on its own page. Each group
+   carries its students and its name, so that app.js can follow the choice (F9a) without the server. #}
+{% macro group_option(g) %}<option value="{{ g.key }}" data-ids="{{ g.ids|join(',') }}" data-name="{{ g.name }}"{% if g.key == form.groep %} selected{% endif %}>{{ g.label }} ({{ g.ids|length }})</option>{% endmacro %}
+<form method="post" action="{{ url_for('pages.attendance_new') }}" class="att-new" data-att-form data-picker="{{ url_for('pages.attendance_picker') }}">
+  {% if error %}<p class="panel-message" role="alert">{{ error }}</p>{% endif %}
+  <div>
+    <label>Studenten
+      <span class="select"><select name="groep">
+        {% for g in groups if not g.project %}{{ group_option(g) }}{% endfor %}
+        {% if groups|selectattr("project")|list %}<optgroup label="Mijn projecten">{% for g in groups if g.project %}{{ group_option(g) }}{% endfor %}</optgroup>{% endif %}
+        {# Without JavaScript: make it for a group and change the students on the page of the meeting. #}
+        <option value="{{ by_hand }}" data-ids="" data-name="{{ plain_name }}" data-hand{% if form.groep == by_hand %} selected{% else %} hidden disabled{% endif %}>Handmatig studenten selecteren…</option>
+      </select></span></label>
+    <input type="hidden" name="studenten" value="{{ form.studenten }}">
+    <div class="att-picked" data-picked hidden><span></span><button type="button" class="link-button" data-att-pick>Aanpassen</button></div>
+    <div class="att-names" data-names hidden></div>
+  </div>
+  <label>Naam<input name="naam" value="{{ form.naam }}" maxlength="80"></label>
+  <div class="att-seg att-parts" data-parts hidden>
+    {% for part, label in parts.items() %}<button type="button" data-begin="{{ times[part][0] }}" data-end="{{ times[part][1] }}" aria-pressed="false">{{ label }} {{ times[part][0] }} – {{ times[part][1] }}</button>{% endfor %}
+  </div>
+  <div class="att-three">
+    <label>Datum<input type="date" name="datum" value="{{ form.datum }}" required></label>
+    <label>Begin<input type="time" name="begin" value="{{ form.begin }}" required></label>
+    <label>Eind<input type="time" name="eind" value="{{ form.eind }}" required></label>
+  </div>
+  <label class="checkbox"><input type="checkbox" name="herhalen" value="1"{% if form.herhalen %} checked{% endif %}> Wekelijks herhalen tot het einde van het semester ({{ semester_end.day }}-{{ semester_end.month }}-{{ semester_end.year }})</label>
+  <p class="muted">De standaardtijden stel je in bij <a href="{{ url_for('pages.settings') }}#aanwezigheid">Instellingen › Aanwezigheid</a>.</p>
+  <div class="actions">
+    <button class="button button-primary" type="submit">Maken en invullen</button>
+    <a class="button button-secondary" href="{{ url_for('pages.attendance') }}" data-att-cancel>Annuleren</a>
+  </div>
+</form>

@@ -32,7 +32,7 @@
       {% set group_items = pages|selectattr("group")|list %}
       <ul class="nav">
         {% for item in pages %}
-        {% if item.endpoint == "notes" and not notes_on %}{# spec 058, F17 #}
+        {% if item.endpoint == "notes" and not notes_on or item.endpoint == "attendance" and not attendance_on %}{# spec 058, F17; spec 071, F2 #}
         {% elif item.endpoint == "settings" and settings_place == "rechtsboven" %}{# spec 069, F2: only in the user menu #}
         {% elif not item.group %}
         <li>{{ nav_link(item) }}</li>
@@ -83,6 +83,7 @@
         <span class="crumb-sep" aria-hidden="true">›</span>
         {% endif %}
         <h1 class="crumb-title">{{ page.title }}</h1>
+        {% if page.tag %}<span class="tag">{{ page.tag }}</span>{% endif %}{# spec 071, F15 #}
       </nav>
       {% include "_portflow_status.html" %}
       <div id="refresh">{% include "_refresh.html" %}</div>

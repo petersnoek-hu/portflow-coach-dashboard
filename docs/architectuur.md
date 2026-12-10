@@ -40,6 +40,8 @@ requirements.txt       ← Flask, playwright (later openpyxl)
 dashboard/
   __init__.py          ← maakt de Flask-app
   routes.py            ← de pagina's
+  attendance.py        ← aanwezigheid: regels en gegevens; attendance_routes.py de pagina's (spec 071)
+  tribes.py            ← een eigen kolom Tribe overnemen als standaardveld (spec 072)
   student_export.py    ← één student exporteren als zip; export_pages.py maakt de pagina's, templates/export/ (spec 054)
   db.py                ← SQLite: verbinding en tabellen
   demo.py              ← demodata laden en verwijderen
@@ -153,6 +155,7 @@ Het dashboard toont gegevens van studenten. Uitgangspunten:
 - Het Portflow-token gaat alleen naar `portfolio.drieam.app`. Verzoeken met het token volgen geen doorverwijzingen; de ondertekende S3-links van Portflow worden zonder token opgehaald en niet bewaard of gelogd.
 - **Exporteren** ([spec 054](../features/054-student-exporteren/spec.md)) maakt op verzoek van de gebruiker een zip met alle gegevens en bestanden van één student in een periode, met namen van beoordelaars en medestudenten die reageerden, en de echte namen ook als Namen verbergen aan staat. Het dashboard haalt alles daarvoor vers op in een tijdelijke kopie van de database zonder token; de eigen gegevens blijven zoals ze waren. De zip staat tijdelijk als `export-tijdelijk-*` in de gegevensmap en verdwijnt als het paneel sluit, en anders bij de volgende start; het dashboard bewaart geen kopie. Na het downloaden staat de zip buiten het dashboard: de gebruiker bewaart hem zoals de HU dat voorschrijft. In de zip staan geen token en geen ondertekende S3-links.
 - Notities op de pagina Notities ([spec 058](../features/058-notities/spec.md)) gaan over een student of een project en kunnen persoonlijke informatie bevatten. Ze staan alleen in de lokale database (tabel `notes`), gaan mee in reservekopieën en verdwijnen met hun student of project; "Alles verwijderen" wist ze. Bij **Exporteren** gaan de notities over de student en zijn project die in de gekozen periode zijn gemaakt mee in de zip, tenzij de gebruiker het vinkje "Notities meenemen" uitzet; het paneel waarschuwt daarvoor. Staan notities uit bij Instellingen, dan blijven ze bewaard maar staan ze nergens (ook niet in de export).
+- Aanwezigheid ([spec 071](../features/071-aanwezigheid/spec.md)): een ziekmelding is een gezondheidsgegeven. Het dashboard bewaart alleen de status, en de pagina vraagt om bij Toelichting niet te noteren wat iemand mankeert. De gegevens staan alleen in de lokale database (tabellen `meetings` en `attendance`), gaan mee in reservekopieën, niet in de export van een student, en "Alles verwijderen" wist ze.
 - Ingelezen Excelbestanden worden niet bewaard. Notities bij een student kunnen contactgegevens bevatten als de gebruiker die bij het importeren meeneemt; ze blijven lokaal in de database ([spec 013](../features/013-excel-importeren/spec.md)).
 
 ## Beslissingen

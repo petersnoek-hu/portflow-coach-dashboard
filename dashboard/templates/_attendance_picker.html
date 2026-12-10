@@ -1,0 +1,39 @@
+{# Spec 071, F9c: choosing the students of a meeting. This is a plain form with tick boxes; app.js shows
+   it in a popup and adds searching, the list of chosen students and putting someone back. #}
+<form method="post" class="att-picker" {% if meeting %}action="{{ url_for('pages.attendance_students', meeting_id=meeting.id) }}" data-existing{% endif %}>
+  <div class="att-picker-head"><h2>Studenten kiezen</h2><button class="icon-button att-js" type="button" data-pick-cancel aria-label="Sluiten">×</button></div>
+  {% if error %}<p class="panel-message" role="alert">{{ error }}</p>{% endif %}
+  <div class="att-picker-cols">
+    <section>
+      <div class="att-picker-find att-js">
+        <input type="search" data-pick-search placeholder="Zoek op naam of project" aria-label="Zoek op naam of project" autocomplete="off">
+        <span class="select"><select data-pick-group aria-label="Toon">
+          <option value="">Alle studenten</option>
+          {% for g in picker_groups if not g.project %}<option value="{{ g.key }}">{{ g.label }}</option>{% endfor %}
+          {% if picker_groups|selectattr("project")|list %}<optgroup label="Mijn projecten">{% for g in picker_groups if g.project %}<option value="{{ g.key }}">{{ g.label }}</option>{% endfor %}</optgroup>{% endif %}
+        </select></span>
+      </div>
+      <div class="att-picker-list">
+        {% for block in blocks %}
+        <div data-pick-block>
+          <label class="att-pick-row att-pick-project"><input type="checkbox" class="att-js" data-pick-all aria-label="Iedereen van {{ block.title }}"><b>{{ block.title }}</b><span class="muted" data-pick-count>{{ block.rows|length }}</span></label>
+          {% for s in block.rows %}
+          <label class="att-pick-row" data-pick-student data-search="{{ (s.name ~ ' ' ~ (block.title or ''))|lower }}" data-groups="{{ s.groups|join(' ') }}"><input type="checkbox" name="student" value="{{ s.id }}"{% if s.chosen %} checked{% endif %}{% if s.was %} data-was="{{ s.was }}"{% endif %}><span>{{ s.name }}</span></label>
+          {% endfor %}
+        </div>
+        {% else %}<p class="muted att-pick-none">Er zijn nog geen studenten.</p>{% endfor %}
+        <p class="muted att-pick-none" data-pick-nobody hidden>Geen student gevonden.</p>
+      </div>
+    </section>
+    <section class="att-picker-right att-js">
+      <div class="att-picker-sum"><b>In deze bijeenkomst</b> <span class="muted" data-pick-total></span><button type="button" class="link-button" data-pick-clear>Alles loskoppelen</button></div>
+      <div class="att-picker-list" data-pick-chosen></div>
+    </section>
+  </div>
+  <div class="att-picker-foot">
+    <span class="muted" data-pick-note></span>
+    {% if meeting %}<a class="button button-secondary" href="{{ url_for('pages.attendance_meeting', meeting_id=meeting.id) }}" data-pick-cancel>Annuleren</a>
+    {% else %}<button type="button" class="button button-secondary" data-pick-cancel>Annuleren</button>{% endif %}
+    <button class="button button-primary" type="submit" data-pick-ok>{{ "Opslaan" if meeting else "Klaar" }}</button>
+  </div>
+</form>

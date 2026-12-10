@@ -95,7 +95,7 @@ class ListInlineCase(unittest.TestCase):
     def test_pencils_only_in_student_list(self):   # F2, F7
         html = self.client.get("/studenten").get_data(as_text=True)
         links = re.findall(r'class="col-manage" href="([^"]+)"', html)
-        self.assertEqual(links, ["/semesters", "/projecten", "/keuzelijsten#invulling", "/keuzelijsten#rol", "/gildes",
+        self.assertEqual(links, ["/semesters", "/projecten", "/keuzelijsten#tribe", "/keuzelijsten#invulling", "/keuzelijsten#rol", "/gildes",
                                  "/coaches", "/coaches", "/gildemeesters", "/gildemeesters"])   # spec 024, G4
         self.assertNotIn("col-manage", self.client.get("/?wie=alle").get_data(as_text=True))
 

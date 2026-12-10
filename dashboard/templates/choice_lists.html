@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{# Keuzelijsten (spec 024, L1-L5): Invulling, Rol in de squad en de lijst van elke keuzelijstkolom. #}
+{# Keuzelijsten (spec 024, L1-L5): Invulling, Rol in de squad, Tribe (spec 072) en de lijst van elke keuzelijstkolom. #}
 {% block content %}
 {% if confirm %}
 <div class="confirm" role="alertdialog" aria-labelledby="remove-title">
@@ -25,7 +25,7 @@
     <form method="post" action="{{ url_for('pages.choice_list_standard', list_id=l.id) }}">
       <button class="button button-secondary button-compact" type="submit" title="Voegt de Open-ICT-keuzes toe die ontbreken; jouw wijzigingen blijven staan">Open-ICT-standaard toevoegen</button>
     </form>
-    {% else %}
+    {% elif l.kind == "column" %}
     <span class="muted">Keuzelijstkolom · <a href="{{ url_for('pages.columns') }}">Kolommen</a></span>
     {% endif %}
   </div>

@@ -34,6 +34,7 @@ COMPACT_COLUMNS = [
     ("guild_master", "Gildemeester", "Gildemeester"),
     ("guild_master_full", "Gildemeester (volledig)", "Gildemeester (volledig)"),
     ("track", "Invulling", "Invulling"),
+    ("tribe", "Tribe", "Tribe"),   # spec 072, F6
 ]
 COMPACT_DEFAULT_ON = {LEVELS, "guild", "squad", "semester", "role", "coach", "guild_master"}
 

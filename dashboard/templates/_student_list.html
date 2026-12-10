@@ -10,6 +10,7 @@
                  "coachfull": ("pages.coaches", "Coaches"), "guildmaster": ("pages.guild_masters", "Gildemeesters"),
                  "guildmasterfull": ("pages.guild_masters", "Gildemeesters"),
                  "track": ("pages.choice_lists", "Keuzelijsten", "invulling"),
+                 "tribe": ("pages.choice_lists", "Keuzelijsten", "tribe"),
                  "squadrole": ("pages.choice_lists", "Keuzelijsten", "rol")} %}
 {% for col in t.all_custom_columns %}{# spec 024: a choice column goes to its list, other columns to Kolommen #}
 {% set _ = manage.update({"custom:" ~ col.id: ("pages.choice_lists", "Keuzelijsten", "kolom-" ~ col.id) if col.type == "choice" else ("pages.columns", "Kolommen")}) %}
@@ -90,6 +91,10 @@
         <td data-col="project" data-sort-value="{{ (row.squad_full_name or ('(stage)' if row.stage_without_project else '~'))|lower }}">
           {% call pick(row, url_for('pages.save_student_field', student_id=row.id, field='squad_id'), "Project") %}
           <option value="">{{ "(Stage)" if row.stage_without_project else "–" }}</option>{# spec 025, F4 #}{% for s in c.squads %}<option value="{{ s.id }}" {% if row.squad_id == s.id %}selected{% endif %}>{{ s.full_name or s.name }}</option>{% endfor %}
+          {% endcall %}</td>
+        <td data-col="tribe" data-sort-value="{{ (row.tribe or '~')|lower }}">{# spec 072, F2 #}
+          {% call pick(row, url_for('pages.save_student_field', student_id=row.id, field='tribe'), "Tribe") %}
+          <option value="">–</option>{% for value, code, text in c.tribes %}<option value="{{ value }}" title="{{ text }}" {% if row.tribe_id|string == value %}selected{% endif %}>{{ code }}</option>{% endfor %}
           {% endcall %}</td>
         <td data-col="track" data-sort-value="{{ (row.track or '~')|lower }}">
           {% call pick(row, url_for('pages.save_student_field', student_id=row.id, field='track'), "Invulling") %}

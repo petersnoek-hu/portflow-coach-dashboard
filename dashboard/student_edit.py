@@ -20,7 +20,7 @@ def form_values(conn: sqlite3.Connection, student: sqlite3.Row) -> dict:
         "name": student["name"], "student_number": text(student["student_number"]),
         "semester": text(student["semester"]), "start_date": text(student["start_date"]),
         "squad_id": text(student["squad_id"]), "track": text(student["track_id"]),
-        "squad_role": text(student["squad_role_id"]), "guilds": guilds, "coach_id": text(student["coach_id"]),
+        "squad_role": text(student["squad_role_id"]), "tribe": text(student["tribe_id"]), "guilds": guilds, "coach_id": text(student["coach_id"]),
         "notes": text(student["notes"]),
         # Spec 026: the values of the custom columns, by column id (as text).
         "custom": {str(r["column_id"]): r["value"] for r in conn.execute(
@@ -39,6 +39,7 @@ def options(conn: sqlite3.Connection) -> dict:
         # Spec 024: the choice lists; the value is the item id.
         "tracks": [(str(i["id"]), i["label"], i["code"]) for i in choices.kind_items(conn, choices.TRACK)],
         "squad_roles": [(str(i["id"]), i["code"], i["description"]) for i in choices.kind_items(conn, choices.SQUAD_ROLE)],
+        "tribes": [(str(i["id"]), i["code"], i["description"]) for i in choices.kind_items(conn, choices.TRIBE)],   # spec 072, F2
         "guilds": rows("SELECT id, code, name FROM guilds ORDER BY code"),   # spec 018, F6
         "coaches": rows("SELECT id, name FROM staff WHERE is_coach = 1 ORDER BY name COLLATE NOCASE"),
         "guild_masters": rows("SELECT id, name FROM staff WHERE is_guild_master = 1 ORDER BY name COLLATE NOCASE"),
@@ -102,7 +103,10 @@ def validate(conn: sqlite3.Connection, form: dict) -> tuple[dict | None, str | N
     role_id, ok = _item(conn, squad_role, choices.SQUAD_ROLE)
     if not ok:
         return None, "Kies een rol uit de lijst."
-    values["track_id"], values["squad_role_id"] = track_id, role_id
+    tribe_id, ok = _item(conn, (form.get("tribe") or "").strip(), choices.TRIBE)   # spec 072, F2
+    if not ok:
+        return None, "Kies een tribe uit de lijst."
+    values["track_id"], values["squad_role_id"], values["tribe_id"] = track_id, role_id, tribe_id
     # Spec 016, F4 (spec 018, F6): guild rows (guild + guild master); an empty guild is ignored.
     pairs: list[tuple[int, int | None]] = []
     for row in form.get("guilds") or []:
@@ -155,7 +159,7 @@ def save(conn: sqlite3.Connection, student_id: int, values: dict) -> None:
         conn.execute(
             "UPDATE students SET name = :name, student_number = :student_number, semester = :semester, "
             "start_date = :start_date, squad_id = :squad_id, track_id = :track_id, squad_role_id = :squad_role_id, "
-            "coach_id = :coach_id, notes = :notes WHERE id = :id",
+            "tribe_id = :tribe_id, coach_id = :coach_id, notes = :notes WHERE id = :id",
             {k: v for k, v in dict(values, id=student_id).items() if k not in ("guilds", "custom")})
         student_guilds.replace(conn, student_id, values["guilds"])
         overview.set_custom_values(conn, student_id, values.get("custom", {}))   # spec 026, F3
@@ -163,7 +167,7 @@ def save(conn: sqlite3.Connection, student_id: int, values: dict) -> None:
 
 def empty_form() -> dict:
     """Spec 017, F2: the edit form, empty."""
-    keys = ("name", "student_number", "semester", "start_date", "squad_id", "track", "squad_role", "coach_id", "notes")
+    keys = ("name", "student_number", "semester", "start_date", "squad_id", "track", "squad_role", "tribe", "coach_id", "notes")
     return dict({key: "" for key in keys}, guilds=[], custom={})
 
 
@@ -186,8 +190,8 @@ def create(conn: sqlite3.Connection, values: dict) -> int:
     values = _with_track(conn, values)
     with conn:
         student_id = conn.execute(
-            "INSERT INTO students (name, student_number, semester, start_date, squad_id, track_id, squad_role_id, coach_id, notes) "
-            "VALUES (:name, :student_number, :semester, :start_date, :squad_id, :track_id, :squad_role_id, :coach_id, :notes)",
+            "INSERT INTO students (name, student_number, semester, start_date, squad_id, track_id, squad_role_id, tribe_id, coach_id, notes) "
+            "VALUES (:name, :student_number, :semester, :start_date, :squad_id, :track_id, :squad_role_id, :tribe_id, :coach_id, :notes)",
             {k: v for k, v in values.items() if k not in ("guilds", "custom")}).lastrowid
         student_guilds.replace(conn, student_id, values["guilds"])
         overview.set_custom_values(conn, student_id, values.get("custom", {}))   # spec 026, F5
@@ -196,7 +200,7 @@ def create(conn: sqlite3.Connection, values: dict) -> int:
 
 # Inline changes in the student list (spec 022) ---------------------------------------------
 
-INLINE_FIELDS = ("semester", "squad_id", "track", "squad_role", "coach_id", "guild")
+INLINE_FIELDS = ("semester", "squad_id", "track", "squad_role", "tribe", "coach_id", "guild")
 
 
 def inline_options(conn: sqlite3.Connection) -> dict:
@@ -233,14 +237,14 @@ def save_inline(conn: sqlite3.Connection, student_id: int, field: str, raw: str)
             stored = int(value) if value.isdigit() and 1 <= int(value) <= 8 else None
         elif field == "squad_id":
             stored = _one_of(conn, "SELECT 1 FROM squads WHERE id = ?", value)
-        elif field in ("track", "squad_role"):   # spec 024: an item of the list
-            stored, _ = _item(conn, value, choices.TRACK if field == "track" else choices.SQUAD_ROLE)
+        elif field in choices.STUDENT_COLUMNS:   # spec 024, spec 072: an item of the list; the field is its kind
+            stored, _ = _item(conn, value, field)
         elif field == "coach_id":
             stored = _one_of(conn, "SELECT 1 FROM staff WHERE id = ? AND (is_coach = 1 OR id IN "
                                    "(SELECT coach_id FROM students WHERE id = %d))" % student_id, value)
         if stored is None:
             return "Kies een waarde uit de lijst."
-    column = {"track": "track_id", "squad_role": "squad_role_id"}.get(field, field)
+    column = choices.STUDENT_COLUMNS.get(field, field)
     with conn:
         conn.execute(f"UPDATE students SET {column} = ? WHERE id = ?", (stored, student_id))
         if field == "semester":

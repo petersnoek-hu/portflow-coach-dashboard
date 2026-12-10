@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{# Aanwezigheid (spec 071): the meetings of today (F7), the row of boxes per student over the semester
+   (F3-F6) and the meetings to come (F9d). The choices are one GET form; app.js submits it on change,
+   opens the side panel for a new meeting and adds highlighting (F8) and the styled tooltip. #}
+{% macro group_options(selected) %}
+  {% for g in groups if not g.project %}<option value="{{ g.key }}"{% if g.key == selected %} selected{% endif %}>{{ g.label }} ({{ g.ids|length }})</option>{% endfor %}
+  {% if groups|selectattr("project")|list %}
+  <optgroup label="Mijn projecten">
+    {% for g in groups if g.project %}<option value="{{ g.key }}"{% if g.key == selected %} selected{% endif %}>{{ g.label }} ({{ g.ids|length }})</option>{% endfor %}
+  </optgroup>
+  {% endif %}
+{% endmacro %}
+{% block content %}
+{% if attendance_off %}{# spec 071, F2 #}
+<section class="card"><p>Aanwezigheid staat uit. Je kunt het aanzetten bij <a href="{{ url_for('pages.settings') }}#aanwezigheid">Instellingen › Aanwezigheid</a>.</p></section>
+{% else %}
+<form method="get" action="{{ url_for('pages.attendance') }}" class="att-top" id="att-choices">
+  <input type="hidden" name="f" value="1">
+  <input type="hidden" name="voor" value="{{ group.key }}">
+  <label class="select att-group"><span class="visually-hidden">Studenten</span>
+    <select name="groep">{{ group_options(group.key) }}</select></label>
+  <label class="select"><span class="visually-hidden">Bijeenkomsten</span>
+    <select name="naam">
+      <option value="">Alle bijeenkomsten</option>
+      {% for name in table.names %}<option value="{{ name }}"{% if name == table.name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select></label>
+  <label class="select"><span class="visually-hidden">Semester</span>
+    <select name="semester">
+      {% for p in periods %}<option value="{{ p.key }}"{% if p.key == period.key %} selected{% endif %}>{{ p.label }}</option>{% endfor %}
+    </select></label>
+  <button class="button button-secondary js-hide" type="submit">Toepassen</button>
+  <a class="button button-primary" href="{{ url_for('pages.attendance_new', groep=group.key) }}" data-att-new>+ Nieuwe bijeenkomst</a>
+</form>
+
+{% if today_open %}
+<section class="card att-today" aria-label="Bijeenkomsten van vandaag">
+  {% for m in today_open %}
+  <div class="att-today-row" data-until="{{ m.end_time }}" data-day="{{ m.date }}">
+    <div>
+      <strong>{{ m.name }}, {{ m.start_time }} – {{ m.end_time }}</strong>
+      <p class="muted">{% if not m.begun %}Begint straks{% if m.tally.filled %}, {{ m.tally.filled }} al ingevuld{% endif %}{% else %}{{ m.tally.filled }} van {{ m.tally.total }} ingevuld{% if m.tally.empty %}, {{ m.tally.empty }} nog niet{% endif %}{% endif %}</p>
+    </div>
+    {% if m.begun %}
+    <span class="att-bar" aria-hidden="true">
+      {%- for s in statuses if m.tally.counts[s.key] %}<span class="st-{{ s.key }}" style="flex:{{ m.tally.counts[s.key] }}" title="{{ s.label }}: {{ m.tally.counts[s.key] }}"></span>{% endfor -%}
+      {%- if m.tally.empty %}<span class="st-empty" style="flex:{{ m.tally.empty }}" title="Nog niet ingevuld: {{ m.tally.empty }}"></span>{% endif -%}
+    </span>
+    {% endif %}
+    <a class="button button-secondary" href="{{ url_for('pages.attendance_meeting', meeting_id=m.id) }}">{{ "Verder invullen" if m.begun else "Openen" }}</a>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="card att-card{% if not view.letters %} no-letters{% endif %}" id="att-card">
+  <div class="att-head">
+    {% for s in statuses %}{% set n = table.tally.counts[s.key] %}
+    <button class="att-chip" type="button" data-highlight="{{ s.key }}" aria-pressed="false" title="{{ s.label }}: klik om alleen deze te laten oplichten"><span class="att-sq st-{{ s.key }}"></span>{{ s.short }} <b>{{ n }}</b>
+      {%- if s.key == "late" %}{% if table.tally.minutes %}<small>{{ minutes_text(table.tally.minutes) }}</small>{% endif %}
+      {%- elif table.tally.filled %}<small>{{ percent(n, table.tally.filled) }}%</small>{% endif %}</button>
+    {% endfor %}
+  </div>
+  <div class="att-sub">
+    <label class="toggle"><input type="checkbox" name="project" value="1" form="att-choices"{% if by_project %} checked{% endif %}> Groeperen op project</label>
+    <label class="toggle"><input type="checkbox" name="letters" value="1" form="att-choices"{% if view.letters %} checked{% endif %}> Letters</label>
+    <label class="att-headings">Kolomkoppen <span class="select"><select name="koppen" form="att-choices">
+      {% for key, label in headings.items() %}<option value="{{ key }}"{% if key == view.headings %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></span></label>
+  </div>
+  {% if not table.count %}
+  <p class="att-none">
+    {%- if table.meetings %}Er is in dit semester nog geen bijeenkomst geweest{% if table.name %} met de naam {{ table.name }}{% endif %}. De geplande bijeenkomsten staan hieronder.
+    {%- elif not group.ids %}Er zijn geen studenten in deze groep. {% if group.key == "coach" %}Zet jezelf als coach bij Studenten of in het Overzicht, of kies een andere groep.{% else %}Kies een andere groep.{% endif %}
+    {%- else %}Nog geen bijeenkomsten voor deze studenten in dit semester. Maak de eerste met + Nieuwe bijeenkomst.{% endif -%}
+  </p>
+  {% else %}
+  <div class="table-scroll" id="att-scroll">
+  <table class="att-table att-by-{{ view.headings }}">
+    <thead>
+      <tr>
+        <th class="att-name" scope="col">Student</th>
+        <th class="att-map" scope="col"><span class="visually-hidden">Bijeenkomsten</span>
+          <span class="att-strip">
+            {%- for week in table.weeks %}<span class="att-week">
+              {%- if view.headings == "week" %}<span class="att-week-number" title="Week {{ week.number }}">{{ week.number }}</span>{% endif -%}
+              {%- for m in week.meetings %}<a class="att-h{% if m.guild and not table.name %} is-guild{% endif %}{% if m.today %} is-today{% endif %}" href="{{ url_for('pages.attendance_meeting', meeting_id=m.id) }}" title="{{ m.title }}">
+                {%- if view.headings == "month" and m.month %}<span class="att-month">{{ m.month }}</span>{% endif -%}
+                <span>{{ {"month": m.day, "day": m.day, "week": m.weekday, "upright": m.upright}[view.headings] }}</span></a>
+              {%- endfor %}</span>{% endfor -%}
+          </span></th>
+        {% for s in statuses %}<th class="att-num" scope="col" title="{{ s.label }}"><span class="att-sq st-{{ s.key }}">{{ s.letter }}</span></th>{% endfor %}
+        <th class="att-pct" scope="col" title="Aanwezig en te laat, van alle ingevulde bijeenkomsten. Online telt niet als op school; een studieactiviteit telt niet mee.">Op school</th>
+      </tr>
+    </thead>
+    {% for block in student_groups %}
+    <tbody>
+      {% if block.title %}<tr class="att-block"><th class="att-name" scope="rowgroup">{{ block.title }}<span class="muted">{{ block.rows|length }}</span></th><td colspan="{{ statuses|length + 2 }}"></td></tr>{% endif %}
+      {% for student in block.rows %}{% set t = student.tally %}
+      <tr class="att-row">
+        <th class="att-name" scope="row">{{ student.name }}</th>
+        <td class="att-map"><span class="att-strip">
+          {%- for week in student.cells %}<span class="att-week">
+            {%- for cell in week %}
+              {%- if cell %}<a class="att-cell st-{{ cell.kind }}" tabindex="-1" href="/aanwezigheid/{{ cell.meeting }}#student-{{ student.id }}" title="{{ cell.title }}"><i>{{ cell.text }}</i></a>
+              {%- else %}<span class="att-cell is-absent-from"></span>{% endif %}
+            {%- endfor %}</span>{% endfor -%}
+        </span></td>
+        {% for s in statuses %}{% set n = t.counts[s.key] %}<td class="att-num{% if not n %} is-zero{% endif %}">{{ n }}{% if s.key == "late" and t.minutes %}<small>{{ t.minutes }}m</small>{% endif %}</td>{% endfor %}
+        <td class="att-pct">{{ "–" if t.percentage is none else t.percentage ~ "%" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+    <tfoot>
+      <tr>
+        <th class="att-name" scope="row">Op school</th>
+        <td class="att-map"><span class="att-strip">
+          {%- for week in table.weeks %}<span class="att-week">{% for m in week.meetings %}<span class="att-cell att-foot">{{ m.tally.at_school if m.tally.filled and not m.future else "" }}</span>{% endfor %}</span>{% endfor -%}
+        </span></td>
+        {% for s in statuses %}<td class="att-num">{{ table.tally.counts[s.key] }}</td>{% endfor %}
+        <td class="att-pct">{{ "–" if table.tally.percentage is none else table.tally.percentage ~ "%" }}</td>
+      </tr>
+    </tfoot>
+  </table>
+  </div>
+  <p class="att-keys">Elke kolom is een bijeenkomst; wijs de kop aan voor de hele datum. Een getal in een geel vakje is het aantal minuten te laat. Klik op een vakje of een kop om de bijeenkomst te openen.{% if not table.name and table.weeks|map(attribute="meetings")|sum(start=[])|selectattr("guild")|list %} Blauwe koppen zijn gildebijeenkomsten.{% endif %}</p>
+  {% endif %}
+</section>
+
+{% if planned %}{# F9d #}
+<details class="card att-planned">
+  <summary><span class="group-title">Gepland</span> <span class="muted">{{ planned|length }} bijeenkomst{{ "en" if planned|length != 1 }}</span></summary>
+  <ul>
+    {% for m in planned %}
+    <li><a href="{{ url_for('pages.attendance_meeting', meeting_id=m.id) }}">{{ m.day }}</a><span>{{ m.name }}</span><span class="muted">{{ m.start_time }} – {{ m.end_time }}</span><span class="muted">{% if m.filled %}{{ m.filled }} ingevuld{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
+{% endif %}
+{% endblock %}
