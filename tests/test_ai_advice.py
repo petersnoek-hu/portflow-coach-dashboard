@@ -457,6 +457,38 @@ class TestOverview(TestJobsAndPage):   # spec 067
         self.client.post("/instellingen/ai-advies/opdracht", data={"opdracht": "Mijn eigen opdracht."})
         self.assertEqual(ai_advice.system_prompt(self.db_path), "Mijn eigen opdracht.")   # an own one stays
 
+    def after_update(self, text):
+        """Start again as after an update from a version before F13, with `text` as the own instruction."""
+        with db.connect(self.db_path) as conn:
+            conn.execute("DELETE FROM settings WHERE key IN (?, ?)", (ai_advice.S_PROMPT_REPLACED, ai_advice.S_PREVIOUS_PROMPT))
+        conn.close()
+        db.set_setting(self.db_path, ai_advice.S_PROMPT, text)
+        db.init_db(self.db_path)
+        return ai_advice.system_prompt(self.db_path), db.get_setting(self.db_path, ai_advice.S_PREVIOUS_PROMPT)
+
+    def test_update_replaces_the_old_standard_instruction(self):   # F13
+        own = ai_advice.OLD_SYSTEM + "\r\n\r\nStijlregels:\r\n- Voorkom <b>bulletpoints</b>."
+        now, previous = self.after_update(own)
+        self.assertEqual(now, ai_advice.SYSTEM)
+        self.assertEqual(previous, own.replace("\r\n", "\n"))
+        html = self.client.get("/instellingen/ai-advies").get_data(as_text=True)
+        self.assertIn("Je vorige opdracht", html)
+        self.assertIn("- Voorkom &lt;b&gt;bulletpoints&lt;/b&gt;.", html)
+        # Once: someone who puts the old text back keeps it.
+        db.set_setting(self.db_path, ai_advice.S_PROMPT, own)
+        db.init_db(self.db_path)
+        self.assertEqual(ai_advice.system_prompt(self.db_path), own)
+
+    def test_update_keeps_an_own_instruction(self):   # F13
+        self.assertEqual(self.after_update("Mijn eigen opdracht."), ("Mijn eigen opdracht.", None))
+        self.assertNotIn("Je vorige opdracht", self.client.get("/instellingen/ai-advies").get_data(as_text=True))
+        self.assertEqual(self.after_update(""), (ai_advice.SYSTEM, None))
+
+    def test_saving_the_standard_text_is_not_an_own_one(self):   # F13: a browser sends \r\n
+        self.client.post("/instellingen/ai-advies/opdracht", data={"opdracht": ai_advice.SYSTEM.replace("\n", "\r\n")})
+        self.assertFalse(db.get_setting(self.db_path, ai_advice.S_PROMPT))
+        self.assertNotIn("(aangepast)", self.client.get("/instellingen/ai-advies").get_data(as_text=True))
+
     def test_fourth_chapter_is_coherence(self):   # F3: "Samenhang" after the three chapters of Morris
         order = [ai_advice.SYSTEM.index(f"{n}. ") for n in (1, 2, 3, 4)]
         self.assertEqual(order, sorted(order))

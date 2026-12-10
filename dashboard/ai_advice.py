@@ -55,7 +55,47 @@ SYSTEM = (   # spec 067, F3: an overview, no level (after Morris' spec 061, plus
 
 S_PROMPT = "ai_prompt"                  # F18: the general instruction, if the user changed it
 SKILL_PROMPT = "ai_prompt_{}"           # F19: an addition per skill
-PROMPT_SETTINGS = (S_PROMPT, *(SKILL_PROMPT.format(code) for code in SKILLS))
+S_PREVIOUS_PROMPT = "ai_prompt_previous"           # spec 067, F13: what the update replaced
+S_PROMPT_REPLACED = "ai_prompt_replaced"           # spec 067, F13: looked for once
+PROMPT_SETTINGS = (S_PROMPT, S_PREVIOUS_PROMPT, S_PROMPT_REPLACED, *(SKILL_PROMPT.format(code) for code in SKILLS))
+
+# Spec 067, F13: the standard instruction up to version 0.22, which asked for a level.
+OLD_SYSTEM = (
+    "Je helpt een coach of gildemeester van de HBO-ICT-opleiding Open-ICT bij het voorbereiden van een beoordeling. "
+    "Geef per gevraagde vaardigheid een advies over het niveau: 0 is startniveau, daarna 1 tot en met 4. "
+    "De LEF-teksten zijn de maatstaf: een niveau past als het materiaal laat zien wat de LEF-tekst van dat niveau beschrijft. "
+    "Baseer je alleen op het aangeleverde materiaal. Verzin niets: noem alleen bewijsstukken, feedback en handelingen die in "
+    "het materiaal staan, en noem bewijsstukken bij hun naam. Ontbreekt er bewijs, zeg dat dan. "
+    "Schrijf in het Nederlands, kort, ontwikkelingsgericht en niet beoordelend, gericht aan de coach. "
+    "Geef bij 'ontbreekt' wat er nog ontbreekt voor het gevraagde niveau of wat de student kan doen om verder te komen. "
+    "Het is een advies: de coach of gildemeester beslist."
+)
+
+
+def _same_text(text: str) -> str:
+    """A browser sends other line endings; spaces and line breaks do not make a text different."""
+    return " ".join(text.split())
+
+
+def save_system_prompt(database: str, text: str) -> None:
+    """F18: an unchanged standard text is not an own instruction, so that a newer one arrives by itself."""
+    text = text.replace("\r\n", "\n").strip()
+    db.set_setting(database, S_PROMPT, "" if _same_text(text) == _same_text(SYSTEM) else text)
+
+
+def replace_old_prompt(conn: sqlite3.Connection) -> bool:
+    """Spec 067, F13: once, an instruction based on the old standard text makes way for the new one;
+    the old text is kept to copy from. Runs in the migration. True if one was replaced."""
+    if conn.execute("SELECT 1 FROM settings WHERE key = ?", (S_PROMPT_REPLACED,)).fetchone():
+        return False
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", (S_PROMPT,)).fetchone()
+    old = row is not None and _same_text(row["value"] or "").startswith(_same_text(OLD_SYSTEM))
+    if old:
+        conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                     (S_PREVIOUS_PROMPT, row["value"].replace("\r\n", "\n").strip()))
+        conn.execute("DELETE FROM settings WHERE key = ?", (S_PROMPT,))
+    conn.execute("INSERT INTO settings (key, value) VALUES (?, '1')", (S_PROMPT_REPLACED,))
+    return old
 
 
 def system_prompt(database: str) -> str:

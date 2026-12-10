@@ -134,7 +134,7 @@ Wijkt de bouw af van de spec? Dan wordt eerst de spec aangepast.
 | 064 | [Opmaak in het AI-advies tonen](064-opmaak-ai-advies/spec.md) | `klaar` (op basis van pull request #15 van Morris, daar 059) |
 | 065 | [Zelf kiezen wat er op Evaluaties staat](065-evaluaties-indelen/spec.md) | `klaar` |
 | 066 | [Zelf kiezen wat er op Overzicht staat](066-overzicht-indelen/spec.md) | `klaar` |
-| 067 | [AI-overzicht in plaats van niveau-advies](067-ai-overzicht/spec.md) | `klaar` (op basis van pull request #15 van Morris, daar 061) |
+| 067 | [AI-overzicht in plaats van niveau-advies](067-ai-overzicht/spec.md) | `in bouw` (op basis van pull request #15 van Morris, daar 061) |
 | 068 | [Compacte en gedetailleerde voortgangstabel kiezen, met eigen kolommen](068-voortgangstabellen-kiezen/spec.md) | `klaar` |
 | 069 | [Kiezen waar het menu-item Instellingen staat](069-plek-instellingen-kiezen/spec.md) | `klaar` |
 | 070 | [Evaluatiepagina opent meteen, ook als Ollama niet draait](070-evaluatiepagina-zonder-wachten/spec.md) | `in bouw` |

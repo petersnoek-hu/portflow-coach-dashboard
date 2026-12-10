@@ -67,7 +67,8 @@ class TestReset(ResetTestCase):
         # F5: only the settings of the Portflow connection stay, and the user is on Coaches.
         conn = sqlite3.connect(self.db_path)
         try:
-            self.assertEqual({r[0] for r in conn.execute("SELECT key FROM settings")}, {"portflow_token", "portflow_user_name", "portflow_portfolio_id", "user_added_as_coach"})
+            self.assertEqual({r[0] for r in conn.execute("SELECT key FROM settings")}, {"portflow_token", "portflow_user_name", "portflow_portfolio_id", "user_added_as_coach",
+                                                                                    "ai_prompt_replaced"})   # spec 067, F13
             self.assertEqual(conn.execute("SELECT name, is_coach FROM staff").fetchall(), [("Marieke Ploeg", 1)])
         finally:
             conn.close()

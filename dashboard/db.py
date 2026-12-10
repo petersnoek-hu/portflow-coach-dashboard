@@ -435,6 +435,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("INSERT INTO settings (key, value) VALUES (?, '1')", (S_PRESET_COLORS_APPLIED,))
     from .tribes import adopt_own_column
     adopt_own_column(conn)   # spec 072, F5
+    from .ai_advice import replace_old_prompt
+    replace_old_prompt(conn)   # spec 067, F13
 
 
 def _table_exists(conn: sqlite3.Connection, name: str) -> bool:

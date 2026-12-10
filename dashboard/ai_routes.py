@@ -122,6 +122,7 @@ def setup():
                 "model": claude_ai.MODEL, "error": request.args.get("claude_fout", ""),
                 "saved": request.args.get("claude") == "ok", "allowed": claude_allowed},
         prompt=ai_advice.system_prompt(database), prompt_is_default=ai_advice.system_prompt(database) == ai_advice.SYSTEM,
+        previous_prompt=db.get_setting(database, ai_advice.S_PREVIOUS_PROMPT) or "",   # spec 067, F13
         skill_prompts=ai_advice.skill_prompts(database), skills=SKILLS, skill_names=SKILL_NAMES,
         prompt_saved=request.args.get("opdracht") == "ok",
         **log_context(get_db(), state, "wizard"))   # spec 042
@@ -252,8 +253,7 @@ def prompts_save():
     if request.form.get("standaard") == "1":
         db.set_setting(database, ai_advice.S_PROMPT, "")
     else:
-        text = request.form.get("opdracht", "").strip()
-        db.set_setting(database, ai_advice.S_PROMPT, "" if text == ai_advice.SYSTEM else text)
+        ai_advice.save_system_prompt(database, request.form.get("opdracht", ""))
         for code in SKILLS:
             db.set_setting(database, ai_advice.SKILL_PROMPT.format(code), request.form.get(f"opdracht_{code}", "").strip())
     return redirect(url_for("ai.setup", opdracht="ok") + "#opdracht")

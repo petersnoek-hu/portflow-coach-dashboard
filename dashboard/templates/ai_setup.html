@@ -196,6 +196,11 @@
   <form method="post" action="{{ url_for('ai.prompts_save') }}" class="prompt-form">
     <label class="prompt-main">Algemene opdracht{% if not prompt_is_default %} <span class="muted">(aangepast)</span>{% endif %}
       <textarea name="opdracht" rows="9">{{ prompt }}</textarea></label>
+    {% if previous_prompt %}{# spec 067, F13 #}
+    <details class="prompt-previous"><summary>Je vorige opdracht</summary>
+      <p class="muted">Bij het bijwerken is je opdracht vervangen door de nieuwe standaardtekst, omdat de oude nog om een niveau vroeg. Wil je eigen aanvullingen houden, kopieer ze dan hieruit naar de algemene opdracht en kies Opslaan.</p>
+      <textarea rows="9" readonly aria-label="Je vorige opdracht">{{ previous_prompt }}</textarea></details>
+    {% endif %}
     <h3>Aanvulling per vaardigheid</h3>
     <p class="muted">Gaat alleen mee als die vaardigheid in het verzoek zit. Bijvoorbeeld: "Let bij PL op of de student de planning met de opdrachtgever afstemt."</p>
     {% for code in skills %}
