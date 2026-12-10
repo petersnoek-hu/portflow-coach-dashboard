@@ -4,16 +4,16 @@
     {
       "name": "dashboard",
       "runtimeExecutable": ".venv/bin/python",
-      "runtimeArgs": ["app.py", "--no-browser", "--port", "5051"],
+      "runtimeArgs": [
+        "app.py",
+        "--no-browser",
+        "--port",
+        "5051",
+        "--database",
+        "/Users/petersnoekhu/Library/Application Support/Portflow coach dashboard/data/dashboard.sqlite3"
+      ],
       "port": 5051,
       "url": "http://127.0.0.1:5051"
-    },
-    {
-      "name": "dashboard-eigen-db",
-      "runtimeExecutable": ".venv/bin/python",
-      "runtimeArgs": ["app.py", "--no-browser", "--port", "5052", "--database", "/Users/petersnoekhu/Library/Application Support/Portflow coach dashboard/data/dashboard.sqlite3"],
-      "port": 5052,
-      "url": "http://127.0.0.1:5052"
     }
   ]
 }
