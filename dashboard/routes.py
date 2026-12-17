@@ -502,7 +502,8 @@ def student_page(student_id: int):
         return render_template("student.html", page={"title": "Student niet gevonden", "label": "Student"},
                                active=came_from, row=None), 404
     row = rows[0]
-    start, end, period_saved = overview_data.semester_period(conn, date.today())
+    _, _, period_saved = overview_data.semester_period(conn, date.today())
+    start, end, own_period = overview_data.student_period(conn, student_id, date.today())   # spec 083, F4
     hidden = timeline.hidden_kinds(conn)   # spec 051
     weeks = timeline.student_weeks(row, start, end, hidden)
     return render_template(
@@ -511,6 +512,7 @@ def student_page(student_id: int):
         blocks=[[row]], compact_columns=table_columns.shown(conn),   # spec 068, F14; spec 082, F8
         weeks=weeks, tallest=max((len(w["blocks"]) for w in weeks), default=0),
         period=f"{timeline.long_date(start)} – {timeline.long_date(end)}", period_saved=period_saved,
+        own_period=own_period,   # spec 083, F5
         requests=timeline.student_open_requests(conn, row, date.today()),
         assessed=timeline.student_assessed_requests(conn, student_id, start, end),   # F7
         self_assessment=timeline.student_self_assessment(conn, student_id, start, end),   # spec 059, F3
@@ -545,7 +547,7 @@ def fetch_evidence(student_id: int):
     conn = get_db()
     if not conn.execute("SELECT 1 FROM students WHERE id = ?", (student_id,)).fetchone():
         abort(404)
-    start, end, _ = overview_data.semester_period(conn, date.today())
+    start, end, _ = overview_data.student_period(conn, student_id, date.today())   # spec 083, F4
     message = evidence.fetch_for_student(conn, student_id, current_app.extensions["portflow"].token, period=(start, end))
     if request.headers.get("X-Requested-With") != "fetch":
         return redirect(url_for("pages.student_page", student_id=student_id))
@@ -694,7 +696,7 @@ def feedback_panel(student_id: int):
     if row is None:
         abort(404)
     ids = [int(i) for i in request.args.get("vragen", "").split(",") if i.strip().isdigit()]
-    start, end, _ = overview_data.semester_period(conn, date.today())
+    start, end, _ = overview_data.student_period(conn, student_id, date.today())   # spec 083, F4
     threads = feedback.threads(conn, student_id, ids, start, end)
     _add_evidence_text(conn, student_id, threads)
     return _panel(student_id, "_feedback_panel.html", "Feedback", threads=threads)
@@ -772,7 +774,7 @@ def evidence_panel(student_id: int):
     if not conn.execute("SELECT 1 FROM students WHERE id = ?", (student_id,)).fetchone():
         abort(404)
     ids = [int(i) for i in request.args.get("ids", "").split(",") if i.strip().isdigit()]
-    start, end, _ = overview_data.semester_period(conn, date.today())
+    start, end, _ = overview_data.student_period(conn, student_id, date.today())   # spec 083, F4
     items = feedback.evidence_items(conn, student_id, ids, start, end)
     _add_evidence_text(conn, student_id, items)
     return _panel(student_id, "_evidence_panel.html", "Bewijsstuk", items=items)
@@ -1784,7 +1786,7 @@ def _with_message(target: str, message: str) -> str:
 def _student_form_from_request() -> dict:
     """The fields of the student form (spec 011, 016, 017) from the request."""
     form = {key: request.form.get(key, "") for key in (
-        "name", "student_number", "semester", "start_date", "squad_id", "track", "squad_role", "tribe", "coach_id", "notes")}
+        "name", "student_number", "semester", "start_date", "end_date", "squad_id", "track", "squad_role", "tribe", "coach_id", "notes")}
     # Spec 026: the custom columns ("kolom-<id>").
     form["custom"] = {key[6:]: value for key, value in request.form.items() if key.startswith("kolom-")}
     form["guilds"] = [{"guild_id": r, "guild_master_id": m} for r, m in

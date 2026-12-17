@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS students (
     student_number   TEXT,
     semester         INTEGER,                -- 1..8, NULL = nog in te delen
     start_date       TEXT,                   -- own start of the semester period
+    end_date         TEXT,                   -- own end of the semester period (spec 083)
     squad_id         INTEGER REFERENCES squads(id) ON DELETE SET NULL,
     squad_role_id    INTEGER REFERENCES choice_items(id) ON DELETE SET NULL,  -- rol in de squad (spec 024)
     track_id         INTEGER REFERENCES choice_items(id) ON DELETE SET NULL,  -- invulling (spec 024)
@@ -415,6 +416,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE students ADD COLUMN notes TEXT")
     if "is_hidden" not in columns:
         conn.execute("ALTER TABLE students ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0")   # spec 019, F4
+    if "end_date" not in columns:   # spec 083, F1
+        conn.execute("ALTER TABLE students ADD COLUMN end_date TEXT")
     if "tribe_id" not in columns:   # spec 072, F1
         conn.execute("ALTER TABLE students ADD COLUMN tribe_id INTEGER REFERENCES choice_items(id) ON DELETE SET NULL")
     if "signature" not in {row["name"] for row in conn.execute("PRAGMA table_info(student_portfolios)")}:

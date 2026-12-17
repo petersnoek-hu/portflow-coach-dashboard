@@ -70,6 +70,7 @@ Nieuwe studenten krijgen **niet** automatisch de naam van de gebruiker als coach
 | Tribe | nee | Een keuze uit de keuzelijst Tribe, die leeg begint ([spec 072](../features/072-tribe/spec.md)). Een eigen keuzelijstkolom met de naam "Tribe" wordt één keer automatisch overgenomen |
 | Rol in de squad | nee | Een keuze uit de keuzelijst Rol in de squad ([spec 024](../features/024-keuzelijsten/spec.md)). Open-ICT-standaard: PO, SM, 2ePO of 2eSM (product owner, scrum master, tweede product owner, tweede scrum master) |
 | Startdatum | nee | Eigen begin van de semesterperiode voor deze student (bijvoorbeeld bij een latere instroom); anders geldt het begin uit Instellingen |
+| Einddatum | nee | Eigen einde van de semesterperiode voor deze student (bijvoorbeeld een student die een jaar over een semester doet); anders geldt het einde uit Instellingen. Niet voor de startdatum ([spec 083](../features/083-eigen-periode-per-student/spec.md)) |
 | Gildes | ja, maar mag tijdelijk ontbreken | Nul of meer gildes (en daarmee beroepsrollen), elk met een eigen **gildemeester** (keuze uit de gildemeesters, niet verplicht); geen volgorde of "primair" ([spec 016](../features/016-gildes-van-een-student/spec.md)) |
 | Coach | nee | Keuze uit de beheerde lijst met coaches en gildemeesters |
 | Portflow-koppeling | nee | De Portflow-gebruiker (id en naam) en zijn portfolio-id's; een student kan meer dan één portfolio hebben. Zonder koppeling komen er geen evaluaties binnen |

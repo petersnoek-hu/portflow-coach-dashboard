@@ -51,7 +51,7 @@
         <label class="export-field"><span class="export-hint">Van</span><input type="date" name="van" value="{{ values.van or start.isoformat() }}" required></label>
         <label class="export-field"><span class="export-hint">Tot en met</span><input type="date" name="tot" value="{{ values.tot or end.isoformat() }}" required></label>
       </div>
-      <span class="export-hint">{% if source == "eigen startdatum" %}De eigen startdatum van deze student en het einde van de semesterperiode.{% else %}De semesterperiode uit Instellingen.{% endif %} Pas de datums aan als deze student een andere start- of einddatum heeft.</span>
+      <span class="export-hint">{% if source == "eigen periode" %}De eigen periode van deze student (afwijkende start- of einddatum).{% else %}De semesterperiode uit Instellingen.{% endif %} Pas de datums aan als deze student een andere start- of einddatum heeft.</span>
     </div>
     {% if not (student.student_number or "").strip() %}
     <label class="export-field">Studentnummer

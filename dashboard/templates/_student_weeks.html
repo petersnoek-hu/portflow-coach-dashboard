@@ -22,7 +22,9 @@
       {% endfor %}
     </ol>
     <ol class="timeline-labels" aria-hidden="true">
-      {% for w in weeks %}<li><span>W{{ w.number }}</span><span class="muted">{{ short(w.monday) }}</span></li>{% endfor %}
+      {# Spec 083: a long own period labels every second (third, …) week, so the labels stay readable. #}
+      {% set step = ((weeks|length - 1) // 26) + 1 %}
+      {% for w in weeks %}<li>{% if loop.index0 % step == 0 %}<span>W{{ w.number }}</span><span class="muted">{{ short(w.monday) }}</span>{% endif %}</li>{% endfor %}
     </ol>
   </div>
   {% include "_week_legend.html" %}{# spec 051; spec 046, F7: also sent to a colleague (purple) #}

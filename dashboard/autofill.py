@@ -9,7 +9,7 @@ import sqlite3
 from collections import Counter
 from datetime import date, datetime
 
-from .progress import normalize_name
+from .progress import normalize_name, own_period
 from .skills import COACH_SKILLS, PRODUCT_SKILLS
 from .staff import excluded_assessors
 
@@ -141,13 +141,14 @@ def fill(conn: sqlite3.Connection, student_ids: list[int], today: date,
     filled = 0
     with conn:
         for student_id in student_ids:
-            student = conn.execute("SELECT id, semester, coach_id FROM students WHERE id = ? AND is_demo = 0",
-                                   (student_id,)).fetchone()
+            student = conn.execute("SELECT id, semester, coach_id, start_date, end_date FROM students "
+                                   "WHERE id = ? AND is_demo = 0", (student_id,)).fetchone()
             if student is None:
                 continue
             done = _done(conn, student_id)
-            filled += _fill_coach(conn, student, done, start, end, excluded, moment)
-            filled += _fill_guild_master(conn, student, done, start, end, excluded, moment)
+            own_start, own_end = own_period((start, end), student["start_date"], student["end_date"])   # spec 083, F4
+            filled += _fill_coach(conn, student, done, own_start, own_end, excluded, moment)
+            filled += _fill_guild_master(conn, student, done, own_start, own_end, excluded, moment)
     return filled
 
 

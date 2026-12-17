@@ -9,7 +9,7 @@
   <div class="timeline-head">
     <div>
       <h2 id="student-progress-title">Voortgang</h2>
-      <p class="muted">{{ period }}{% if not period_saved %} (het lopende semester){% endif %}</p>
+      <p class="muted">{{ period }}{% if own_period %} (eigen periode){% elif not period_saved %} (het lopende semester){% endif %}</p>
     </div>
     <div class="head-actions">
       <a class="button button-secondary" href="{{ edit_url }}">{{ icon("pencil") }}<span>Bewerken</span></a>

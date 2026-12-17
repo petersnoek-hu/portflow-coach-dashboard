@@ -19,6 +19,7 @@ def form_values(conn: sqlite3.Connection, student: sqlite3.Row) -> dict:
     return {
         "name": student["name"], "student_number": text(student["student_number"]),
         "semester": text(student["semester"]), "start_date": text(student["start_date"]),
+        "end_date": text(student["end_date"]),   # spec 083, F1
         "squad_id": text(student["squad_id"]), "track": text(student["track_id"]),
         "squad_role": text(student["squad_role_id"]), "tribe": text(student["tribe_id"]), "guilds": guilds, "coach_id": text(student["coach_id"]),
         "notes": text(student["notes"]),
@@ -82,8 +83,16 @@ def validate(conn: sqlite3.Connection, form: dict) -> tuple[dict | None, str | N
             start = date.fromisoformat(start).isoformat()
         except ValueError:
             return None, "Vul een geldige startdatum in, of laat het veld leeg."
+    end = (form.get("end_date") or "").strip()   # spec 083, F1, F2
+    if end:
+        try:
+            end = date.fromisoformat(end).isoformat()
+        except ValueError:
+            return None, "Vul een geldige einddatum in, of laat het veld leeg."
+        if start and end < start:
+            return None, "De einddatum ligt voor de startdatum. Pas een van de twee aan."
     values = {"name": name, "student_number": " ".join((form.get("student_number") or "").split()) or None,
-              "start_date": start or None,
+              "start_date": start or None, "end_date": end or None,
               "notes": "\n".join(line.rstrip() for line in (form.get("notes") or "").strip().splitlines()) or None}
     checks = {
         "semester": ("SELECT 1 FROM semesters WHERE number = ?", "Kies een semester uit de lijst."),
@@ -158,7 +167,7 @@ def save(conn: sqlite3.Connection, student_id: int, values: dict) -> None:
     with conn:
         conn.execute(
             "UPDATE students SET name = :name, student_number = :student_number, semester = :semester, "
-            "start_date = :start_date, squad_id = :squad_id, track_id = :track_id, squad_role_id = :squad_role_id, "
+            "start_date = :start_date, end_date = :end_date, squad_id = :squad_id, track_id = :track_id, squad_role_id = :squad_role_id, "
             "tribe_id = :tribe_id, coach_id = :coach_id, notes = :notes WHERE id = :id",
             {k: v for k, v in dict(values, id=student_id).items() if k not in ("guilds", "custom")})
         student_guilds.replace(conn, student_id, values["guilds"])
@@ -167,7 +176,7 @@ def save(conn: sqlite3.Connection, student_id: int, values: dict) -> None:
 
 def empty_form() -> dict:
     """Spec 017, F2: the edit form, empty."""
-    keys = ("name", "student_number", "semester", "start_date", "squad_id", "track", "squad_role", "tribe", "coach_id", "notes")
+    keys = ("name", "student_number", "semester", "start_date", "end_date", "squad_id", "track", "squad_role", "tribe", "coach_id", "notes")
     return dict({key: "" for key in keys}, guilds=[], custom={})
 
 
@@ -190,8 +199,8 @@ def create(conn: sqlite3.Connection, values: dict) -> int:
     values = _with_track(conn, values)
     with conn:
         student_id = conn.execute(
-            "INSERT INTO students (name, student_number, semester, start_date, squad_id, track_id, squad_role_id, tribe_id, coach_id, notes) "
-            "VALUES (:name, :student_number, :semester, :start_date, :squad_id, :track_id, :squad_role_id, :tribe_id, :coach_id, :notes)",
+            "INSERT INTO students (name, student_number, semester, start_date, end_date, squad_id, track_id, squad_role_id, tribe_id, coach_id, notes) "
+            "VALUES (:name, :student_number, :semester, :start_date, :end_date, :squad_id, :track_id, :squad_role_id, :tribe_id, :coach_id, :notes)",
             {k: v for k, v in values.items() if k not in ("guilds", "custom")}).lastrowid
         student_guilds.replace(conn, student_id, values["guilds"])
         overview.set_custom_values(conn, student_id, values.get("custom", {}))   # spec 026, F5

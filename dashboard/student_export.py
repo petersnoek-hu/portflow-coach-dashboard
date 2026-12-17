@@ -59,15 +59,12 @@ class Stopped(Exception):
 
 
 def default_period(conn: sqlite3.Connection, student_id: int, today: date) -> tuple[date, date, str]:
-    """F1, F7: the semester period, or from the student's own start date."""
+    """F1, F7: the semester period, or the student's own period (spec 083, F6). An empty own period
+    (start after end) is no use for an export: then the semester period."""
+    start, end, own = overview.student_period(conn, student_id, today)
+    if own and start <= end:
+        return start, end, "eigen periode"
     start, end, _ = overview.semester_period(conn, today)
-    row = conn.execute("SELECT start_date FROM students WHERE id = ?", (student_id,)).fetchone()
-    try:
-        own = date.fromisoformat((row["start_date"] or "")[:10]) if row else None
-    except ValueError:
-        own = None
-    if own and own != start and own <= end:
-        return own, end, "eigen startdatum"
     return start, end, "semesterperiode"
 
 
@@ -351,7 +348,8 @@ class Exports:
             for key, value in ((overview.S_SEMESTER_START, start), (overview.S_SEMESTER_END, end)):
                 conn.execute("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET "
                              "value = excluded.value", (key, value.isoformat()))
-            conn.execute("UPDATE students SET start_date = NULL WHERE id = ?", (student_id,))   # the period says it
+            conn.execute("UPDATE students SET start_date = NULL, end_date = NULL WHERE id = ?",
+                         (student_id,))   # the period says it (spec 083)
         return conn
 
     def _collect(self, run, token, student_id, portfolio_ids, start, end, temp_db, stop) -> dict:

@@ -144,6 +144,18 @@ def semester_period(conn: sqlite3.Connection, today: date) -> tuple[date, date, 
         return start, end, False
 
 
+def student_period(conn: sqlite3.Connection, student_id: int | None, today: date) -> tuple[date, date, bool]:
+    """Spec 083, F3: (start, end, own) of one student: the semester period with his own start and end
+    date; `own` is True when that differs from the semester period. Without a student: the semester period."""
+    start, end, _ = semester_period(conn, today)
+    row = conn.execute("SELECT start_date, end_date FROM students WHERE id = ?", (student_id,)).fetchone() \
+        if student_id is not None else None
+    if row is None:
+        return start, end, False
+    own = progress.own_period((start, end), row["start_date"], row["end_date"])
+    return own[0], own[1], own != (start, end)
+
+
 def save_semester_period(conn: sqlite3.Connection, start: str, end: str) -> str | None:
     """F22: returns an error message (Dutch) or None."""
     try:
@@ -418,7 +430,7 @@ def student_rows(conn: sqlite3.Connection, today: date) -> list[dict]:
     for s in conn.execute(STUDENT_SQL):
         result = progress.student_progress(
             evaluations.get(s["id"], []), semester=s["semester"], excluded_assessors=excluded,
-            period=(start, end), start_date=s["start_date"], has_access=bool(s["has_access"]),
+            period=(start, end), start_date=s["start_date"], end_date=s["end_date"], has_access=bool(s["has_access"]),
             requests_to_me=to_me, user_name=user_name,   # spec 046, F11
         )
         rows.append({

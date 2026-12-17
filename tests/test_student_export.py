@@ -404,7 +404,20 @@ class TestStartAndStop(ExportCase):
     def test_default_period_uses_the_own_start_date(self):   # F1
         with self.conn:
             self.conn.execute("UPDATE students SET start_date = '2026-10-01'")
-        self.assertEqual(student_export.default_period(self.conn, 1, TODAY), (date(2026, 10, 1), END, "eigen startdatum"))
+        self.assertEqual(student_export.default_period(self.conn, 1, TODAY), (date(2026, 10, 1), END, "eigen periode"))
+
+    def test_default_period_uses_the_own_end_date(self):   # spec 083, F6
+        with self.conn:
+            self.conn.execute("UPDATE students SET start_date = '2026-02-02', end_date = '2026-12-20'")
+        self.assertEqual(student_export.default_period(self.conn, 1, TODAY),
+                         (date(2026, 2, 2), date(2026, 12, 20), "eigen periode"))
+
+    def test_default_period_ignores_an_empty_own_period(self):   # spec 083, F3, F6
+        with self.conn:
+            self.conn.execute("UPDATE students SET end_date = '2026-01-31'")
+        start, end, source = student_export.default_period(self.conn, 1, TODAY)
+        self.assertEqual(source, "semesterperiode")
+        self.assertLess(start, end)
 
 
 class TestRoutes(ExportCase):   # F1-F4 in the dashboard

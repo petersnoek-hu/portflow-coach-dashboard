@@ -40,6 +40,21 @@ def default_semester_period(today: date) -> tuple[date, date]:
     return date(today.year, 2, 1), date(today.year, 8, 31)
 
 
+def own_period(period: tuple[date, date], start_date: str | None = None,
+               end_date: str | None = None) -> tuple[date, date]:
+    """Spec 083, F3: the period of one student: his own start and end date (gegevensmodel.md),
+    otherwise those of the semester period. The start may lie after the end: an empty period."""
+    start, end = period
+    for value, index in ((start_date, 0), (end_date, 1)):
+        if value:
+            try:
+                own = date.fromisoformat(str(value)[:10])
+            except ValueError:
+                continue
+            start, end = (own, end) if index == 0 else (start, own)
+    return start, end
+
+
 def in_period(day: str, start: date, end: date) -> bool:
     """An evaluation without a recognisable date counts (voortgangsregels.md, rule 3)."""
     if not day:
@@ -250,18 +265,14 @@ def student_progress(
     excluded_assessors: set[str] = frozenset(),
     period: tuple[date, date],
     start_date: str | None = None,
+    end_date: str | None = None,
     has_access: bool = True,
     requests_to_me: set[int] | None = None,
     user_name: str | None = None,
 ) -> Progress:
     """`requests_to_me`: the review requests sent to the user (spec 046, F1); None when they were
     never fetched, then every open evaluation counts as sent to the user."""
-    start, end = period
-    if start_date:
-        try:
-            start = date.fromisoformat(start_date[:10])   # the student's own start (gegevensmodel.md)
-        except ValueError:
-            pass
+    start, end = own_period(period, start_date, end_date)   # spec 083, F3
     excluded = {normalize_name(name) for name in excluded_assessors}
     early = semester is None or semester <= 2
     cells = {skill: Cell(skill, no_access=not has_access, early_semester=early) for skill in SKILLS}

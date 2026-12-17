@@ -134,7 +134,7 @@ De code is Engelstalig, de interface Nederlands. Gebruik deze vertalingen, zodat
 | Keuzelijst, keuze | `choice_list`, `choice_item` |
 | Eigen kolom | `custom_column` |
 | Semester, fase | `semester`, `phase` |
-| Semesterperiode, startdatum | `semester_period`, `start_date` |
+| Semesterperiode, startdatum, einddatum, eigen periode | `semester_period`, `start_date`, `end_date`, `own_period` / `student_period` |
 | Vaardigheid | `skill` |
 | Set van vaardigheden | `skill_set` |
 | Catalogus van vaardigheden | `skill_catalog` |

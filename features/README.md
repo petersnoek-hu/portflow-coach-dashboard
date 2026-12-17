@@ -152,6 +152,7 @@ Wijkt de bouw af van de spec? Dan wordt eerst de spec aangepast.
 | 080 | [Feedbackverzoeken](080-feedbackverzoeken/spec.md) | `in bouw` |
 | 081 | [Herkennen per doel](081-herkennen-per-doel/spec.md) | `uitgewerkt` (bouwen op branch `feature/076-sets-van-vaardigheden`) |
 | 082 | [Volgorde van de onderdelen kiezen, en één rijtje kolommen](082-onderdelen-volgorde-en-een-kolomrij/spec.md) | `klaar` |
+| 083 | [Eigen periode per student (afwijkende start- en einddatum)](083-eigen-periode-per-student/spec.md) | `in bouw` (gebouwd, nog te bekijken door de gebruiker) |
 
 ## Kandidaten
 

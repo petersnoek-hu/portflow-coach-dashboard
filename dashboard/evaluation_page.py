@@ -15,6 +15,7 @@ from .evaluation_panel import _role, _staff, general_texts
 from .evidence import KINDS, _local_day, _nl, safe_html
 from .feedback import _remarks as feedback_remarks, _requests as feedback_requests
 from .portflow_send import nl_moment
+from .progress import own_period
 from .requests_to_review import OPEN_STATUSES, waiting_text
 from .skills import CATEGORY, NAMES, PRODUCT_SKILLS, SKILLS
 
@@ -86,6 +87,8 @@ def build(conn: sqlite3.Connection, request_id: int, today: date, start: date, e
     if received is None and not rows:
         return None
     student = conn.execute("SELECT * FROM students WHERE id = ?", (student_id,)).fetchone() if student_id else None
+    if student is not None:   # spec 083, F4: the student's own period
+        start, end = own_period((start, end), student["start_date"], student["end_date"])
     selfs = [r for r in rows if r["kind"] == "self"]
     submitted = _local_day(received["created_at"]) if received and received["created_at"] else None
     submitted = submitted or _day(min((r["date"] for r in selfs or rows if r["date"]), default=""))
