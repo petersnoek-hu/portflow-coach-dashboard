@@ -134,12 +134,12 @@ class TestEmptyState(StudentIntakeTestCase):
 
 
 class TestChooser(StudentIntakeTestCase):
-    def test_shows_four_methods_two_disabled(self):  # F3; Excel works since spec 013
+    def test_shows_only_working_methods(self):  # F3; Excel works since spec 013; spec 002, F24
         html = self.client.get("/studenten/toevoegen").get_data(as_text=True)
-        for title in ("Uit Portflow kiezen", "Excelbestand uploaden", "Namen typen of plakken",
-                      "CSV of Excelcellen plakken"):
+        for title in ("Uit Portflow kiezen", "Handmatig invoeren", "Excelbestand uploaden"):
             self.assertIn(title, html)
-        self.assertEqual(html.count("Binnenkort beschikbaar"), 2)
+        for title in ("Namen typen of plakken", "CSV of Excelcellen plakken", "Binnenkort beschikbaar"):
+            self.assertNotIn(title, html)
 
     def test_back_without_confirming_adds_nothing(self):  # F4
         self.client.get("/studenten/toevoegen")

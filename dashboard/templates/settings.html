@@ -86,9 +86,12 @@
         <input type="checkbox" name="auto_refresh" value="1" {% if auto_refresh.on %}checked{% endif %}>
         Automatisch verversen
       </label>
-      <select name="auto_refresh_minutes" aria-label="Hoe vaak automatisch verversen">
-        {% for minutes, label in auto_refresh_choices %}<option value="{{ minutes }}"{% if minutes == auto_refresh.minutes %} selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
+      {# Spec 002, F22: the list on its own line, with a label, and the explanation below it. #}
+      <label class="auto-refresh-every">Hoe vaak
+        <select name="auto_refresh_minutes">
+          {% for minutes, label in auto_refresh_choices %}<option value="{{ minutes }}"{% if minutes == auto_refresh.minutes %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
       <span class="muted">Haalt de studenten van Overzicht op (met de filters die daar bewaard zijn), alleen met een geldige koppeling en nooit met een inlogvenster. Niet bij het starten van het dashboard of na de slaapstand; het interval telt vanaf de laatste keer verversen.</span>
     </div>
     <button class="button button-secondary" type="submit">Opslaan</button>

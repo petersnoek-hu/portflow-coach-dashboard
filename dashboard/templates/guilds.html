@@ -56,8 +56,8 @@
     </div>
     {% endif %}
     <div class="actions">
-      <a class="button button-secondary" href="{{ url_for('pages.guild_edit', guild_id=g.id) }}">Bewerken</a>
-      <a class="button button-secondary" href="{{ url_for('pages.guilds', verwijder=g.id) }}">Verwijderen</a>
+      <a class="button button-secondary button-compact" href="{{ url_for('pages.guild_edit', guild_id=g.id) }}">Bewerken</a>
+      <a class="button button-secondary button-compact" href="{{ url_for('pages.guilds', verwijder=g.id) }}">Verwijderen</a>
     </div>
   </article>
   {% endfor %}

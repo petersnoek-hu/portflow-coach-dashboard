@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {# Kolommen (spec 024, K1-K5): eigen kolommen; de tien vaardigheden staan vast en staan hier niet. #}
 {% block page_actions %}
-<a class="button button-primary" href="{{ url_for('pages.column_new') }}">+ Nieuwe kolom</a>
+{# Spec 002, F24: on the empty page the button is only in the empty state, not twice. #}
+{% if items %}<a class="button button-primary" href="{{ url_for('pages.column_new') }}">+ Kolom toevoegen</a>{% endif %}
 {% endblock %}
 {% block content %}
 {% if confirm %}
@@ -25,7 +26,7 @@
 <section class="card empty-state">
   <h2>Nog geen eigen kolommen.</h2>
   <p class="muted">Een eigen kolom staat in het Overzicht en de Studentenlijst na de tien vaardigheden. Je vult de waarde per student in de tabel in: een percentage, vrije tekst of een keuze uit een lijst.</p>
-  <a class="button button-primary" href="{{ url_for('pages.column_new') }}">+ Nieuwe kolom</a>
+  <a class="button button-primary" href="{{ url_for('pages.column_new') }}">+ Kolom toevoegen</a>
 </section>
 {% else %}
 <section class="card manage-card">

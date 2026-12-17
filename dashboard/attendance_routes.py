@@ -110,7 +110,7 @@ def attendance_new():
                    by_hand=data.BY_HAND, semester_end=overview.semester_period(conn, moment.date())[1])
     if _is_fetch():
         return render_template("_attendance_new.html", **context), status
-    return render_template("attendance_new.html", page=_page("Nieuwe bijeenkomst"), active="attendance", **context), status
+    return render_template("attendance_new.html", page=_page("Bijeenkomst toevoegen"), active="attendance", **context), status
 
 
 # One meeting (F10-F15) -------------------------------------------------------------------------------

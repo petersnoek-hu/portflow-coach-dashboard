@@ -82,7 +82,7 @@ class ManagementBarTest(unittest.TestCase):
         self.fill()
         for path, button in (("/studenten", "+ Student toevoegen"), ("/semesters", "+ Semester toevoegen"),
                              ("/gildes", "+ Gilde toevoegen"), ("/coaches", "+ Coach toevoegen"),
-                             ("/gildemeesters", "+ Gildemeester toevoegen"), ("/projecten", "+ Nieuw project")):
+                             ("/gildemeesters", "+ Gildemeester toevoegen"), ("/projecten", "+ Project toevoegen")):
             with self.subTest(path=path):
                 html = self.client.get(path).get_data(as_text=True)
                 self.assertEqual(html.count('class="management-bar'), 1)

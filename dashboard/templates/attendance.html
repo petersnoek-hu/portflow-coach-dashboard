@@ -29,7 +29,7 @@
       {% for p in periods %}<option value="{{ p.key }}"{% if p.key == period.key %} selected{% endif %}>{{ p.label }}</option>{% endfor %}
     </select></label>
   <button class="button button-secondary js-hide" type="submit">Toepassen</button>
-  <a class="button button-primary" href="{{ url_for('pages.attendance_new', groep=group.key) }}" data-att-new>+ Nieuwe bijeenkomst</a>
+  <a class="button button-primary" href="{{ url_for('pages.attendance_new', groep=group.key) }}" data-att-new>+ Bijeenkomst toevoegen</a>
 </form>
 
 {% if today_open %}
@@ -71,7 +71,7 @@
   <p class="att-none">
     {%- if table.meetings %}Er is in dit semester nog geen bijeenkomst geweest{% if table.name %} met de naam {{ table.name }}{% endif %}. De geplande bijeenkomsten staan hieronder.
     {%- elif not group.ids %}Er zijn geen studenten in deze groep. {% if group.key == "coach" %}Zet jezelf als coach bij Studenten of in het Overzicht, of kies een andere groep.{% else %}Kies een andere groep.{% endif %}
-    {%- else %}Nog geen bijeenkomsten voor deze studenten in dit semester. Maak de eerste met + Nieuwe bijeenkomst.{% endif -%}
+    {%- else %}Nog geen bijeenkomsten voor deze studenten in dit semester. Maak de eerste met + Bijeenkomst toevoegen.{% endif -%}
   </p>
   {% else %}
   <div class="table-scroll" id="att-scroll">

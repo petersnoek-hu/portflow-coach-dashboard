@@ -82,7 +82,7 @@ Wat opvalt:
 
 ### Bijeenkomst
 
-- [x] **F9 – Nieuwe bijeenkomst.** De knop **+ Nieuwe bijeenkomst** maakt een bijeenkomst met alle studenten van de gekozen groep. De begin- en eindtijd zijn ingevuld met de standaardtijden (F2a) en per bijeenkomst aan te passen. Een zijpaneel met groep, naam, datum en tijden; met Ochtend en Middag wissel je van standaardtijden. Vóór 12:00 staat Ochtend klaar, daarna Middag.
+- [x] **F9 – Nieuwe bijeenkomst.** De knop **+ Nieuwe bijeenkomst** (sinds 2026-12-17 **+ Bijeenkomst toevoegen**, [spec 002](../002-app-schil/spec.md), F24) maakt een bijeenkomst met alle studenten van de gekozen groep. De begin- en eindtijd zijn ingevuld met de standaardtijden (F2a) en per bijeenkomst aan te passen. Een zijpaneel met groep, naam, datum en tijden; met Ochtend en Middag wissel je van standaardtijden. Vóór 12:00 staat Ochtend klaar, daarna Middag.
   - *Acceptatie:* met een tribe van 24 studenten gekozen heeft de nieuwe bijeenkomst 24 studenten; na een klik op Middag staan de tijden op 13:30 en 16:30.
 - [x] **F9a – Naam vooraf ingevuld.** De naam hangt af van de gekozen studenten en is aan te passen:
 
@@ -183,3 +183,4 @@ Beantwoord door de gebruiker op 2026-12-10:
 - 2026-12-10 – op verzoek van de gebruiker: keuzelijst Kolomkoppen (F4a, vraag 10 beantwoord), naam vooraf ingevuld (F9a), eigen projecten als groep (F3, F9b) en handmatig studenten kiezen (F9b, F9c); voorstel F3b toegevoegd; mockups aangepast
 - 2026-12-10 – de gebruiker keurt alle voorstellen goed en beantwoordt vraag 5 tot en met 9; F5a, F9d, F9e en F16 uitgeschreven; begonnen met bouwen
 - 2026-12-10 – gebouwd (`dashboard/attendance.py`, `dashboard/attendance_routes.py`), met tests en nagelopen in de browser met verzonnen studenten; bij het bouwen toegevoegd: groep Alle studenten (F3), lijst Gepland (F9d) en Verwijderen (F9e); de knoppen voor Overige staan naast Groeperen op project, zodat de lijst niet verspringt tijdens het invullen; wacht op de gebruiker
+- 2026-12-17 – aangepast door [spec 002](../002-app-schil/spec.md), F24: de knop heet "+ Bijeenkomst toevoegen"

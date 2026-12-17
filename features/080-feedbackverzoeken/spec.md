@@ -41,9 +41,9 @@ Volledig beschreven in [API §4.17](../../docs/portflow-API-reverse-engineer.md#
 
 ```
 Feedbackverzoeken                                     [Verversen]
-Studenten vroegen jou om feedback. Je antwoord gaat pas naar Portflow als jij dat kiest.
 
 Open (3)
+Studenten vroegen jou om feedback. Je antwoord gaat pas naar Portflow als jij dat kiest.
 ┌───────────────────────────────────────────────────────────────────────────┐
 │ ◇ Opdracht 2 opdrachtgever     Sanne de Vries   BD   10 dec · 6 dagen     │
 │   bewijsstuk · alleen aan jou                                             │
@@ -217,3 +217,4 @@ Schetsen hierboven (nog geen ontwerp in `design/`). De lijst volgt de stijl van 
 - 2026-12-16 – F11 toegevoegd op verzoek van de gebruiker: genoemde bewijsstukken waren alleen tekst ("[Document: …]") en niet te openen
 - 2026-12-16 – F11 gebouwd: genoemde bewijsstukken in vraag, antwoorden en opmerkingen zijn links naar `/feedback/<id>/bewijsstuk/<bewijsstuk-id>` (zijpaneel, live uit Portflow); antwoorden en opmerkingen tonen nu hun opmaak. Getest (4 tests) en in de browser met echte gegevens: alle 15 genoemde bewijsstukken van een collectievraag openen, ook pdf's
 - 2026-12-17 – witruimte op de pagina Feedbackverzoeken verbeterd (gevraagd door de gebruiker): smalle kolom voor de vaardigheden (meestal "–") zodat titel en "ook aan …" meer ruimte krijgen, geen lege strook meer onder de laatste regel, en het blok Afgerond is dichtgeklapt compacter en over de hele balk aanklikbaar. Alleen CSS; in de browser bekeken op 1180 en 1600 pixels breed
+- 2026-12-17 – aangepast door [spec 002](../002-app-schil/spec.md), F24: de uitlegzin staat in de kaart Open in plaats van erboven

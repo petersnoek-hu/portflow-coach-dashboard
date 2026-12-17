@@ -950,7 +950,7 @@ def _column_form(column=None):
         form = {"code": column["code"], "naam": column["name"], "beschrijving": column["description"], "type": column["type"]}
     else:
         form = {"code": "", "naam": "", "beschrijving": "", "type": "text"}
-    page = _sub_page("columns", "Kolom bewerken" if column else "Nieuwe kolom")
+    page = _sub_page("columns", "Kolom bewerken" if column else "Kolom toevoegen")
     return render_template("column_form.html", active="columns", form=form, error=error, page=page,
                            column=column, types=column_data.TYPES)
 
@@ -1918,7 +1918,7 @@ def _project_page(title: str | None = None) -> dict:
 def projects_add():
     """F5: add by hand, or add the Open-ICT projects."""
     return render_template("projects_add.html", active="squads", preset=projects.read_preset(),
-                           page=_project_page("Nieuw project"))
+                           page=_project_page("Project toevoegen"))
 
 
 @bp.post("/projecten/nieuw/open-ict")

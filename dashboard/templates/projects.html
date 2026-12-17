@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {# Projecten (spec 012, F1-F4, F9): de kaart toont alleen initialen en weergavenaam. #}
 {% block page_actions %}
-<a class="button button-primary" href="{{ url_for('pages.projects_add') }}">+ Nieuw project</a>
+<a class="button button-primary" href="{{ url_for('pages.projects_add') }}">+ Project toevoegen</a>
 {% endblock %}
 {% block content %}
 {% if added %}
@@ -31,7 +31,7 @@
 <section class="card empty-state">
   <h2>Nog geen projecten.</h2>
   <p class="muted">Voeg de Open-ICT-projecten van september 2026 in één keer toe, of maak er zelf een.</p>
-  <a class="button button-primary" href="{{ url_for('pages.projects_add') }}">+ Nieuw project</a>
+  <a class="button button-primary" href="{{ url_for('pages.projects_add') }}">+ Project toevoegen</a>
 </section>
 {% else %}
 <section class="staff-cards">
@@ -41,13 +41,13 @@
       <span class="code-block project-block">{{ p.initials }}</span>
       <h2>{{ p.display_name or p.full_name }}</h2>
     </div>
-    <div class="project-footer">
-      <div class="avatar-stack" aria-label="Studenten">
-        {% for s in p.students[:8] %}<span class="avatar avatar-tiny" title="{{ s.name }}">{{ s.name|initials }}</span>{% endfor %}
-        {% if p.students|length > 8 %}<span class="avatar avatar-tiny avatar-more">+{{ p.students|length - 8 }}</span>{% endif %}
-      </div>
-      <span class="muted">{{ p.students|length }} student{{ "en" if p.students|length != 1 }}</span>
+    <p class="muted staff-sub">{{ p.students|length }} student{{ "en" if p.students|length != 1 }}</p>
+    {% if p.students %}
+    <div class="avatar-stack" aria-label="Studenten">
+      {% for s in p.students[:8] %}<span class="avatar avatar-tiny" title="{{ s.name }}">{{ s.name|initials }}</span>{% endfor %}
+      {% if p.students|length > 8 %}<span class="avatar avatar-tiny avatar-more">+{{ p.students|length - 8 }}</span>{% endif %}
     </div>
+    {% endif %}
     <div class="actions">
       <a class="button button-secondary button-compact" href="{{ url_for('pages.project_edit', project_id=p.id) }}">Bewerken</a>
       <a class="button button-secondary button-compact" href="{{ url_for('pages.squads', verwijder=p.id) }}">Verwijderen</a>

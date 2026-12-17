@@ -104,7 +104,7 @@ class TestPages(ShellTestCase):
     def test_subpage_links_back_to_its_menu_page(self):  # spec 002, F8
         html = self.client.get("/projecten/nieuw").get_data(as_text=True)
         self.assertRegex(html, r'(?s)crumb-section">Beheer</span>.*?<a class="crumb-link" href="/projecten">Projecten</a>'
-                               r'.*?<h1 class="crumb-title">Nieuw project</h1>')
+                               r'.*?<h1 class="crumb-title">Project toevoegen</h1>')
 
     def test_primary_button_in_toolbar_or_above_content(self):  # spec 002, F8
         with self.db() as conn:

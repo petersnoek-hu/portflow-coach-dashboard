@@ -701,7 +701,7 @@ class TestProjects(PagesTestCase):  # spec 012
             conn.execute("INSERT INTO students (name) VALUES ('Sem Bakker')")
         html = self.html("/projecten")
         self.assertIn("Nog geen projecten.", html)
-        self.assertIn("+ Nieuw project", html)
+        self.assertIn("+ Project toevoegen", html)
         self.assertIn("Zonder project", html)
         self.assertIn("1 student</strong>", html)
 

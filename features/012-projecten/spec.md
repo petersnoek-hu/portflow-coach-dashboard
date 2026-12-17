@@ -23,11 +23,11 @@ Als **coach** of **gildemeester** wil ik de projecten (squads) beheren: zelf aan
 
 ### Pagina
 
-- [x] **F1 – Paginakop.** Het menu-item **Projecten** (onder Beheer) opent de pagina met kopje "Beheer", titel "Projecten", uitleg "Beheer de projectgroepen waarin je studenten zijn ingedeeld." en de primaire knop **"+ Nieuw project"**.
+- [x] **F1 – Paginakop.** Het menu-item **Projecten** (onder Beheer) opent de pagina met kopje "Beheer", titel "Projecten", uitleg "Beheer de projectgroepen waarin je studenten zijn ingedeeld." en de primaire knop **"+ Nieuw project"** (sinds 2026-12-17 **"+ Project toevoegen"**, [spec 002](../002-app-schil/spec.md), F24).
   - *Acceptatie:* de pagina toont deze kop en de knop opent de pagina van F5.
 - [x] **F2 – Samenvattingsbalk.** "N actieve projecten" (projecten met minstens één student), "M studenten" (met een project) en "K zonder project".
   - *Acceptatie:* 3 projecten met studenten, 7 studenten met en 2 zonder project → "3 actieve projecten", "7 studenten", "2 zonder project".
-- [x] **F3 – Kaarten.** Per project een kaart, op nummer (projecten zonder nummer daarna, op naam): de initialen van de naam in een neutraal grijs vlak en de weergavenaam (F10; *aangepast 2026-11-10:* geen kleur, projectnaam, volledige naam of opdrachtgever meer op de kaart), de avatars van de studenten en "N studenten", en de knoppen Bewerken en Verwijderen. Na de kaarten een kaart met stippellijn **"Project toevoegen"** ("Maak een nieuwe groep voor studenten") die naar F5 leidt.
+- [x] **F3 – Kaarten.** Per project een kaart, op nummer (projecten zonder nummer daarna, op naam): de initialen van de naam in een neutraal grijs vlak en de weergavenaam (F10; *aangepast 2026-11-10:* geen kleur, projectnaam, volledige naam of opdrachtgever meer op de kaart), de avatars van de studenten en "N studenten" (sinds 2026-12-17 als grijze regel onder de naam, zoals op de andere beheerkaarten, [spec 002](../002-app-schil/spec.md), F24), en de knoppen Bewerken en Verwijderen. Na de kaarten een kaart met stippellijn **"Project toevoegen"** ("Maak een nieuwe groep voor studenten") die naar F5 leidt.
   - *Acceptatie:* project 02 "Gamified Learning" van "Condor Arnhem OT" met 2 studenten toont "GL", "02 Gamified Learning", "Condor Arnhem OT" en "2 studenten".
 - [x] **F4 – Zonder project en lege toestand.** Onder de kaarten een balk **"Zonder project"** ("Studenten blijven hier zichtbaar nadat een project is verwijderd.") met het aantal studenten zonder project en hun avatars. Zonder projecten toont de pagina uitleg ("Nog geen projecten.") en de knop "+ Nieuw project".
   - *Acceptatie:* 0 projecten → uitleg en knop; 2 studenten zonder project → de balk toont "2 studenten".
@@ -104,3 +104,4 @@ Nieuw project en het formulier volgen de pagina's van de beroepsrollen ([spec 00
 - 2026-11-10 – op verzoek van de gebruiker: projecten hebben geen kleur meer (F6 vervallen), en de kaart toont alleen de initialen en de weergavenaam (F3)
 - 2026-11-11 – de paginakop (kopje, titel en uitleg) is vervangen door het kruimelpad in de bovenbalk, zonder uitleg ([spec 002](../002-app-schil/spec.md), F8)
 - 2026-11-11 – aangepast door [spec 027](../027-beheerbalk/spec.md): de samenvattingsbalk is de gedeelde beheerbalk geworden, met de aantallen uit die spec en de knop erin; de uitlegzin vervalt
+- 2026-12-17 – aangepast door [spec 002](../002-app-schil/spec.md), F24: de knop heet "+ Project toevoegen" en de projectkaart is opgebouwd als de andere beheerkaarten (aantal onder de naam, compacte knoppen)

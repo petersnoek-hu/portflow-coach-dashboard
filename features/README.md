@@ -71,7 +71,7 @@ Wijkt de bouw af van de spec? Dan wordt eerst de spec aangepast.
 | Nr | Functie | Status |
 |---|---|---|
 | 001 | [Studentenoverzicht](001-studentenoverzicht/spec.md) | `klaar` |
-| 002 | [Basisapplicatie en schil](002-app-schil/spec.md) | `klaar` |
+| 002 | [Basisapplicatie en schil](002-app-schil/spec.md) | `klaar` (F19–F24 uit de usabilitytest van 2026-12-17: formuliervelden, maten, knoppen, witruimte, kruimelpad) |
 | 003 | [Portflow verbinden](003-portflow-verbinden/spec.md) | `klaar` (F17 niet getest) |
 | 004 | [Studenten toevoegen](004-studenten-toevoegen/spec.md) | `klaar` (dekt nu alleen de lege staat, het keuzescherm en "Uit Portflow kiezen"; niet echt getest met Portflow) |
 | 005 | [Gegevens ophalen en verversen](005-gegevens-ophalen/spec.md) | `klaar` |

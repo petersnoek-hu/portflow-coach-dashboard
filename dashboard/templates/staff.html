@@ -49,12 +49,16 @@
     <div class="staff-card-head">
       <span class="avatar">{{ person.name|initials }}</span>
       <div>
-        <h2>{{ person.name }}
-          {% if person.is_user %}<span class="tag tag-user">Jij</span>{% endif %}
-          {% if role == "coach" and person.is_guild_master %}<span class="tag">Ook gildemeester</span>{% endif %}
-          {% if role == "guild_master" and person.is_coach %}<span class="tag">Ook coach</span>{% endif %}
-          {% if person.is_excluded %}<span class="tag tag-excluded" title="Evaluaties van deze beoordelaar tellen niet mee">Telt niet mee</span>{% endif %}
-        </h2>
+        <h2>{{ person.name }}</h2>
+        {# Spec 002, F24: the labels always on their own line under the name, so cards in a row line up. #}
+        {% set other_role = (role == "coach" and person.is_guild_master) or (role == "guild_master" and person.is_coach) %}
+        {% if person.is_user or other_role or person.is_excluded %}
+        <p class="staff-tags">
+          {%- if person.is_user %}<span class="tag tag-user">Jij</span>{% endif %}
+          {%- if other_role %}<span class="tag">{{ "Ook gildemeester" if role == "coach" else "Ook coach" }}</span>{% endif %}
+          {%- if person.is_excluded %}<span class="tag tag-excluded" title="Evaluaties van deze beoordelaar tellen niet mee">Telt niet mee</span>{% endif -%}
+        </p>
+        {% endif %}
         {% if role == "guild_master" %}
         <p class="staff-guilds">
           {{ guild_badges(person.guilds, "Nog geen gilde") }}
@@ -70,8 +74,8 @@
     </div>
     {% endif %}
     <div class="actions">
-      <a class="button button-secondary" href="{{ url_for('pages.staff_edit', kind=words.plural, staff_id=person.id) }}">Bewerken</a>
-      <a class="button button-secondary" href="{{ url_for('pages.' + words.endpoint, verwijder=person.id) }}">Verwijderen</a>
+      <a class="button button-secondary button-compact" href="{{ url_for('pages.staff_edit', kind=words.plural, staff_id=person.id) }}">Bewerken</a>
+      <a class="button button-secondary button-compact" href="{{ url_for('pages.' + words.endpoint, verwijder=person.id) }}">Verwijderen</a>
     </div>
   </article>
   {% endfor %}

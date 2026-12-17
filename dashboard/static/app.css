@@ -32,6 +32,23 @@
 
   --radius: 12px;
   --radius-small: 8px;
+
+  /* Spec 002, F20: the fixed sizes. Use these in new rules instead of a loose number. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;     /* between cards, and between the parts of a page */
+  --space-6: 32px;     /* above a part inside a card */
+  --card-padding: 28px 32px;
+  --text-xs: 12px;     /* labels, legends */
+  --text-sm: 13px;     /* sub lines, compact buttons */
+  --text-md: 14px;     /* table text, explanations */
+  --text-base: 15px;   /* body text */
+  --text-subheading: 16px;  /* h3: a part inside a card */
+  --text-title: 18px;  /* the name on a card in a grid, a side panel, a settings section */
+  --text-heading: 20px;     /* h2: the heading of a card */
+  --text-page: 22px;   /* the breadcrumb */
   --font: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
@@ -43,7 +60,7 @@ html, body { margin: 0; }
 body {
   min-width: 1280px;             /* laptop and larger (spec 002, F15) */
   font-family: var(--font);
-  font-size: 15px;
+  font-size: var(--text-base);
   line-height: 1.5;
   color: var(--text);
   background: var(--page);
@@ -177,22 +194,30 @@ a { color: inherit; }
 /* Spec 002, F8: the page heading is a breadcrumb in the top bar. */
 /* One size and one baseline for the whole path: the parents are muted, the current page is dark. */
 .crumbs { display: flex; align-items: baseline; gap: 10px; min-width: 0; margin-right: auto;
-          font-size: 22px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.2; color: var(--text-muted); white-space: nowrap; }
+          font-size: var(--text-page); font-weight: 500; letter-spacing: -0.01em; line-height: 1.2; color: var(--text-muted); white-space: nowrap; }
 .crumb-sep { font-weight: 400; opacity: 0.5; }
 .crumb-link { color: var(--text-muted); text-decoration: none; }
 .crumb-link:hover { color: var(--text); text-decoration: underline; }
 .crumb-title { margin: 0; font: inherit; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+/* Spec 002, F23: when space runs out the parents are cut off first ("Evaluaties › Luca K… › product evaluatie"),
+   and the current page only after them. */
+.crumbs > .crumb-section, .crumbs > .crumb-link { flex: 0 1000 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; }
+.crumbs > .crumb-sep { flex: none; }
+.crumbs > .crumb-title { flex: none; min-width: 0; max-width: 70%; }   /* never shrinks; a very long title is cut at 70% */
+.crumbs > .crumb-title:only-child { max-width: 100%; }
 .page-actions { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 16px; }
 .toolbar-action { margin-left: auto; }
 
 .card {
-  padding: 28px 32px;
+  padding: var(--card-padding);
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
-.card h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; }
+.card h2 { margin: 0 0 6px; font-size: var(--text-heading); font-weight: 600; }
+/* Spec 002, F20: every h3 in the content is a sub heading of the same size and weight. */
+.content h3 { font-size: var(--text-subheading); font-weight: 600; }
 .muted { margin-top: 0; color: var(--text-muted); }
 
 .placeholder { color: var(--text-muted); }
@@ -205,11 +230,11 @@ a { color: inherit; }
 .link-button { padding: 0; border: 0; background: none; font: inherit; color: var(--text-muted);
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .link-button:hover { color: var(--text); }
-.settings-group + .settings-group { margin-top: 28px; }
-.settings-eyebrow { margin: 0 0 10px 4px; color: var(--text-muted); }
+.settings-group + .settings-group { margin-top: 40px; }
+.settings-eyebrow { margin: 0 0 var(--space-3) 4px; color: var(--text-muted); }
 .setting { padding: 0; }
 .setting, .subsetting { scroll-margin-top: 16px; }
-.setting + .setting { margin-top: 10px; }
+.setting + .setting { margin-top: var(--space-5); }   /* spec 002, F22: as between all cards */
 .setting > summary { list-style: none; display: flex; align-items: center; gap: 16px; padding: 18px 28px;
   cursor: pointer; border-radius: var(--radius); }
 .setting > summary::-webkit-details-marker { display: none; }
@@ -220,7 +245,7 @@ a { color: inherit; }
   background: #eef1ec; color: var(--primary); }
 .reset-card .setting-icon { background: #fbf0eb; color: #a9604d; }
 .setting-title { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-.card.setting h2 { margin: 0; font-size: 17px; }
+.card.setting h2 { margin: 0; font-size: var(--text-title); }
 .setting-summary { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .setting-summary .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
@@ -237,7 +262,7 @@ a { color: inherit; }
 .subsetting { margin-top: 18px; border-top: 1px solid var(--border); }
 .subsetting > summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 14px 0 4px; cursor: pointer; }
 .subsetting > summary::-webkit-details-marker { display: none; }
-.subsetting > summary h3 { margin: 0; font-size: 15px; }
+.subsetting > summary h3 { margin: 0; }
 .subsetting > summary:hover h3 { text-decoration: underline; text-underline-offset: 3px; }
 .subsetting > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .sub-chevron { color: var(--text-muted); font-size: 18px; transition: transform .15s; }
@@ -263,6 +288,23 @@ a { color: inherit; }
 
 .confirm p { margin: 0; }
 .confirm .actions { margin-top: 14px; }
+
+/* Form fields (spec 002, F19) ---------------------------------------------- */
+
+/* One look for every text field, list and text area in the content. :where() keeps the
+   specificity at zero, so a page can still change the size (width, compact table cells)
+   without repeating the look, and a new field never falls back to the browser style. */
+:where(.content, .side-panel) :where(input:not([type=checkbox], [type=radio], [type=color], [type=file],
+    [type=range], [type=hidden], [type=submit], [type=button]), select, textarea) {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+:where(.content, .side-panel) :where(input, select, textarea):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 
 /* Buttons ---------------------------------------------------------------- */
 
@@ -348,6 +390,12 @@ a { color: inherit; }
 .paste-form textarea { font-family: var(--mono); font-size: 12px; }
 .settings-form { max-width: 640px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
 .settings-form .checkbox { display: block; font-weight: 400; }
+.settings-form .checkbox > .muted { display: block; margin-top: 2px; padding-left: 22px; font-size: var(--text-md); }
+/* Spec 002, F22: Automatisch verversen: the box, then "Hoe vaak" with its list, then the explanation. */
+.auto-refresh { display: grid; gap: var(--space-2); }
+.auto-refresh > .muted { padding-left: 22px; font-size: var(--text-md); }
+.auto-refresh-every { display: flex !important; align-items: center; gap: var(--space-3); padding-left: 22px; font-weight: 400 !important; }
+.auto-refresh-every select { width: auto; min-width: 160px; }
 .settings-form .button { justify-self: start; }
 /* Spec 045, F11: Instellingen › Browsers. */
 .browser-form { margin-top: 12px; padding-top: 0; border-top: 0; }
@@ -364,7 +412,7 @@ a { color: inherit; }
 .banner-danger { background: #f6e3dc; color: #7a3f2f; }
 .button-small { padding: 6px 12px; font-size: 13px; background: var(--accent); color: #fff; }
 .button-small:hover { background: #a9604d; }
-.content > .card + .card { margin-top: 24px; }
+.content > .card + .card { margin-top: var(--space-5); }
 
 .alert-success {
   margin-bottom: 24px;
@@ -377,9 +425,9 @@ a { color: inherit; }
 /* Studenten toevoegen (spec 004) ---------------------------------------------- */
 
 .empty-state { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.empty-state h2 { margin: 0; font-size: 22px; }
+.empty-state h2 { margin: 0; }
 
-.add-methods { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+.add-methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .add-method { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .add-method form { margin: 4px 0 0; }
 .add-method.is-disabled { opacity: 0.6; }
@@ -433,6 +481,8 @@ a { color: inherit; }
 .refresh-button .status-sub { white-space: nowrap; }
 /* Both top-bar buttons have the same size; a long sub line is cut off with "…" (full text on hover). */
 .portflow-status, .refresh-button { box-sizing: border-box; width: 260px; height: 52px; }
+/* Spec 002, F23: on a laptop screen the breadcrumb gets the room; the sub lines are cut off with "…". */
+@media (max-width: 1400px) { .portflow-status, .refresh-button { width: 200px; } }
 .portflow-status .status-text, .refresh-button .status-text { min-width: 0; }
 .portflow-status .status-value, .portflow-status .status-sub, .refresh-button .status-value, .refresh-button .status-sub {
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
@@ -509,7 +559,7 @@ a { color: inherit; }
 .column-menu-order { margin-top: 4px; font-size: 13px; }   /* spec 068, F12 */
 
 /* Spec 068, F8: the columns of a table in Instellingen, with a tick and arrows each. */
-.setting-subtitle { margin: 0; font-size: 15px; font-weight: 600; }
+.setting-subtitle { margin: 0; }
 /* Spec 069: a group of round choices in a settings form. */
 .radio-group { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
 .radio-group legend { margin-bottom: 6px; padding: 0; font-weight: 600; font-size: 14px; }
@@ -643,7 +693,9 @@ tbody th.col-student > .student-text { display: inline-flex; vertical-align: mid
 .staff-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .staff-card { display: flex; flex-direction: column; gap: 8px; }
 .staff-card-head { display: flex; gap: 14px; align-items: flex-start; }
-.staff-card h2 { margin: 0; font-size: 18px; }
+.staff-card h2 { margin: 0; font-size: var(--text-title); }
+.staff-tags { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: var(--space-1) 0 0; }   /* spec 002, F24 */
+.staff-tags .tag { margin: 0; }
 .staff-guilds { margin: 6px 0 0; }
 .staff-sub { margin: 0; font-size: 14px; }
 .tag { margin-left: 4px; background: var(--page); color: var(--text-muted); }
@@ -655,10 +707,8 @@ tbody th.col-student > .student-text { display: inline-flex; vertical-align: mid
 .pick-meta { font-size: 13px; }
 .names-form { display: grid; gap: 14px; max-width: 720px; }
 .names-form label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
-.names-form textarea, .names-form input[name=naam] { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-small); font: inherit; font-weight: 400; }
 .names-form .checkbox { display: block; font-weight: 400; }
 .names-form .name-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.names-form input[name=voornaam], .names-form input[name=achternaam] { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-small); font: inherit; font-weight: 400; }
 .guild-choice { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 16px; border: 1px solid var(--border); border-radius: var(--radius-small); padding: 12px 16px; }
 .guild-choice legend { font-weight: 600; font-size: 14px; padding: 0 4px; }
 .confirm ul { margin: 8px 0; }
@@ -674,15 +724,13 @@ tbody th.col-student > .student-text { display: inline-flex; vertical-align: mid
   color: #fff; font-weight: 700; letter-spacing: 0.04em; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
 }
 .code-block.on-light { text-shadow: none; }   /* spec 048, F4: dark text on a light guild colour */
-.names-form select { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-small); font: inherit; font-weight: 400; }
-.names-form input[name=code], .names-form input[name=naam] { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-small); font: inherit; font-weight: 400; }
 .names-form input[type=color] { width: 64px; height: 36px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-small); }
 
 /* Beroepsrollen (spec 008) ---------------------------------------------------------------- */
 
 .role-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
 .role-cards .staff-card-head { justify-content: space-between; }
-.role-cards h2 { margin: 4px 0 0; font-size: 18px; }
+.role-cards h2 { margin: 4px 0 0; font-size: var(--text-title); }
 .role-actions { margin-top: 0 !important; gap: 6px; }
 .button-compact { padding: 5px 10px; font-size: 13px; }
 .role-counts { margin: 4px 0; }
@@ -691,17 +739,13 @@ tbody th.col-student > .student-text { display: inline-flex; vertical-align: mid
 /* Semesters (spec 009) --------------------------------------------------------------------- */
 
 .semester-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
-.semester-card h2 { margin: 2px 0 0; font-size: 18px; }
+.semester-card h2 { margin: 2px 0 0; font-size: var(--text-title); }
 .semester-number { width: 44px; font-size: 20px; }
 .semester-count { margin: 6px 0 0; }
 .semester-count strong { font-size: 28px; font-weight: 600; }
 .semester-fields { display: grid; gap: 2px; margin: 4px 0; font-size: 13px; }
 .semester-fields dt { color: var(--text-muted); }
 .semester-fields dd { margin: 0 0 4px; font-weight: 600; }
-.names-form input[name=number], .names-form input[name=osiris_code], .names-form input[name=min_level],
-.names-form input[name=kpm_level], .names-form input[name=mastery] {
-  padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-small); font: inherit; font-weight: 400;
-}
 .input-short { width: 80px; }
 
 /* Menugroep Beheer (spec 002, F17) ------------------------------------------------------ */
@@ -759,13 +803,11 @@ tbody th.col-student > .student-text { display: inline-flex; vertical-align: mid
 
 /* Projecten (spec 012) ----------------------------------------------------------------------- */
 
-.project-form input[name=nummer], .project-form input[name=opdrachtgever] { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-small); font: inherit; font-weight: 400; }
-.project-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
 .add-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 180px; border: 1.5px dashed #cfd5cf; background: #fafbf8; text-decoration: none; color: var(--text); text-align: center; }
 .add-card:hover { background: var(--page); }
 .add-card-plus { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: #e6f0e8; font-size: 22px; color: var(--primary); }
 .without-project { display: flex; align-items: center; gap: 16px; margin-top: 24px; background: #f0f1ed; }
-.without-project h2 { margin: 0; font-size: 18px; }
+.without-project h2 { margin: 0; font-size: var(--text-title); }
 .without-block { background: #dfe2dc; color: var(--text-muted); }
 /* Spec 012: projects have no colour; the initials sit in a neutral block. */
 .project-block { background: #909DB9; }
@@ -854,7 +896,6 @@ html.js .noscript-hint { display: none; }
 .hide-col-coachfull [data-col=coachfull] { display: none; }
 .hide-col-guildmasterfull [data-col=guildmasterfull] { display: none; }
 .hide-col-portflow [data-col=portflow] { display: none; }
-.project-form input[name=weergavenaam] { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-small); font: inherit; font-weight: 400; }
 .project-display { margin: 2px 0 0; }
 
 /* Student bewerken: aligned fields (layout fix 2026-11-10) -------------------------------- */
@@ -906,7 +947,7 @@ html.js .noscript-hint { display: none; }
 /* Kolommen en Keuzelijsten (spec 024): a simple table per list. */
 .manage-card { margin-bottom: 20px; }
 .manage-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.manage-head h2 { margin: 0; font-size: 18px; }
+.manage-head h2 { margin: 0; }
 .manage-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .manage-table th { padding: 6px 10px; text-align: left; font-size: 12px; font-weight: 600; color: var(--text-muted); }
 .manage-table td { padding: 8px 10px; border-top: 1px solid var(--border); vertical-align: middle; }
@@ -986,7 +1027,9 @@ html.js .noscript-hint { display: none; }
 .compact-table .level { min-width: 34px; padding: 1px 6px; font-size: 12px; }
 .compact-table .level-grey { min-height: 1.5em; }
 .compact-count { margin: 8px 0 28px; font-size: 13px; }
-.timeline-card h3 { margin: 0 0 16px; font-size: 16px; font-weight: 600; }
+.timeline-card h3 { margin: 0 0 16px; }
+/* Spec 002, F22: on the student page "Evaluaties per week" and "Bewijsstukken" stand apart from the table above. */
+.timeline-card > .compact-table-wrap + .live > h3:first-child { margin-top: var(--space-6); }   /* .live is display: contents */
 
 /* Te beoordelen (spec 030): one line per open review request, the oldest first. */
 .to-review h2 { margin-bottom: 14px; }
@@ -1037,7 +1080,7 @@ a.user-menu-item { text-decoration: none; }
 .user-menu-item.is-active { background: var(--page); font-weight: 600; }
 .user-menu-panel form { margin: 0; }
 .user-menu-version { margin: 4px 10px 4px; font-size: 12px; color: var(--text-muted); }
-.release-note-text h3 { margin: 18px 0 6px; font-size: 16px; }
+.release-note-text h3 { margin: 18px 0 6px; }
 .release-note-text ul { margin: 6px 0; padding-left: 22px; }
 .release-note .actions { display: flex; align-items: center; gap: 10px; margin-top: 20px; }
 .release-note .actions form { margin: 0; }
@@ -1105,8 +1148,8 @@ a.user-menu-item { text-decoration: none; }
      rest. The left part stays at least 400 px, the right part at least 320 px. */
   grid-template-columns: clamp(400px, calc((100% - 24px) * var(--eval-left, 70) / 100), calc(100% - 344px)) 24px minmax(0, 1fr); }
 .evaluation-work > .card { margin: 0; min-height: 0; overflow-y: auto; }
-.evaluation-left { padding: 0 28px 28px; }
-.evaluation-right { padding: 20px 22px; }
+.evaluation-left { padding: 0 32px 28px; }   /* spec 002, F21: the card padding, with the tabs as the top */
+.evaluation-right { padding: var(--card-padding); }
 .eval-divider { position: relative; display: flex; align-items: center; justify-content: center; cursor: col-resize;
   touch-action: none; user-select: none; }
 .eval-divider::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px;
@@ -1125,7 +1168,7 @@ a.user-menu-item { text-decoration: none; }
   .eval-divider { display: none; }   /* spec 078, F4 */
 }
 .eval-tabs { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 18px;
-  padding: 20px 0 12px; border-bottom: 1px solid var(--border); background: var(--card); }
+  padding: 28px 0 12px; border-bottom: 1px solid var(--border); background: var(--card); }
 .eval-tab { padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--text);
   font: inherit; font-size: 14px; cursor: pointer; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eval-tab:hover { background: var(--page); }
@@ -1138,12 +1181,12 @@ a.user-menu-item { text-decoration: none; }
 .evaluation-self-skill.cat-line-product { border-top-color: #909db9; }
 .evaluation-self-skill.cat-line-social { border-top-color: #a6b392; }
 .evaluation-self-skill.cat-line-personal { border-top-color: #cba084; }
-.evaluation-self-skill h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; font-size: 15px; }
+.evaluation-self-skill h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
 .eval-evidence-panel iframe { width: 100%; min-height: 70vh; }
 .evaluation-right h2 { margin: 0 0 4px; }
 .assessment-hint { margin: 0 0 14px; font-size: 13px; }
 .assessment-skill { margin: 0 0 16px; padding: 0 0 14px; border: 0; border-bottom: 3px solid var(--border); min-width: 0; }
-.assessment-skill legend, .assessment-skill h3 { display: flex; align-items: center; gap: 8px; padding: 0; margin: 0 0 2px; font-weight: 600; font-size: 15px; }
+.assessment-skill legend, .assessment-skill h3 { display: flex; align-items: center; gap: 8px; padding: 0; margin: 0 0 2px; font-weight: 600; font-size: var(--text-subheading); }
 .assessment-meta { margin: 0 0 8px; font-size: 13px; }
 /* F5: the levels below each other; the chosen one shows its LEF text */
 .level-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
@@ -1194,7 +1237,7 @@ a.button.is-disabled { opacity: 0.5; pointer-events: none; }
 .send-dialog[open] { display: flex; flex-direction: column; }
 .send-dialog::backdrop { background: rgba(29, 39, 35, 0.35); }
 .send-dialog-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px 8px 24px; }
-.send-dialog-head h2 { margin: 0; font-size: 19px; }
+.send-dialog-head h2 { margin: 0; font-size: var(--text-title); }
 .send-dialog-head .icon-button { font-size: 22px; line-height: 1; }
 .send-dialog-body { flex: 1; min-height: 0; overflow: auto; padding: 4px 24px 8px; font-size: 14px; }
 .send-dialog-foot { padding: 12px 24px 18px; border-top: 1px solid var(--border); font-size: 13px; }
@@ -1213,7 +1256,7 @@ a.button.is-disabled { opacity: 0.5; pointer-events: none; }
 .text-icon.no-text { color: var(--text-muted); }
 .text-icon.is-warning { color: #8a5a07; }
 .send-warn-mark { font-size: 12px; }
-.send-overwrite { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12.5px; }
+.send-overwrite { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--text-sm); }
 
 
 /* Spec 065: the period and the choice "wie" above the parts of Evaluaties */
@@ -1265,7 +1308,7 @@ a.button.is-disabled { opacity: 0.5; pointer-events: none; }
 .hide-names-banner form { margin: 0 0 0 auto; }
 
 /* Spec 034: evidence as dots per skill over the semester period. */
-.evidence-block { margin-top: 30px; }
+.evidence-block { margin-top: var(--space-6); }
 .evidence-head { display: flex; align-items: baseline; gap: 12px; }
 .evidence-head h3 { margin: 0 0 12px; }
 .evidence-status { font-size: 13px; }
@@ -1311,7 +1354,7 @@ a.button.is-disabled { opacity: 0.5; pointer-events: none; }
   background: var(--card); border-left: 1px solid var(--border); box-shadow: -8px 0 30px rgba(0, 0, 0, 0.12); }
 .side-panel[hidden] { display: none; }
 .side-panel-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px; border-bottom: 1px solid var(--border); }
-.side-panel-head h2 { margin: 0; font-size: 18px; }
+.side-panel-head h2 { margin: 0; font-size: var(--text-title); }
 .side-panel-head .icon-button { font-size: 22px; line-height: 1; }
 .side-panel-body { padding: 18px 22px; overflow-y: auto; }
 .feedback-thread + .feedback-thread { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
@@ -1381,7 +1424,7 @@ a.evidence-dot:hover { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25); }
 .evaluation-nav { display: flex; align-items: center; gap: 10px; }
 .button.is-disabled { opacity: 0.45; pointer-events: none; }
 .compact-table th.is-requested { box-shadow: inset 0 -3px 0 var(--accent); color: var(--accent); }
-.evaluation-skill-card h3 { margin: 22px 0 8px; font-size: 15px; }
+.evaluation-skill-card h3 { margin: 22px 0 8px; }
 .evaluation-skill-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
   padding-bottom: 12px; border-bottom: 3px solid var(--border); }
 .evaluation-skill-head h2 { margin: 0; display: flex; align-items: center; gap: 8px; }
@@ -1423,7 +1466,7 @@ a.evidence-dot:hover { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25); }
 .wizard-mark.is-done { border-color: #2e6b47; background: #2e6b47; color: #fff; }
 .wizard-title { font-weight: 600; flex: 1; }
 .wizard-body { padding: 0 16px 16px 54px; max-width: 820px; }
-.wizard-body h3 { margin: 14px 0 6px; font-size: 14px; }
+.wizard-body h3 { margin: 14px 0 6px; }
 .wizard-list { margin: 0 0 10px; padding-left: 20px; }
 .wizard-list li { margin-bottom: 4px; }
 .wizard-check { margin: 0 0 10px; padding: 8px 12px; border-radius: var(--radius-small); background: var(--page); }
@@ -1452,7 +1495,7 @@ a.evidence-dot:hover { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25); }
 @keyframes ai-spin { to { transform: rotate(360deg); } }
 .ai-advice-skills { margin-top: 16px; }
 .ai-advice-skill { padding: 12px 0; border-top: 1px solid var(--border); }
-.ai-advice-skill h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 15px; }
+.ai-advice-skill h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
 .ai-advice-own { margin-left: auto; padding: 2px 10px; border: 1px solid var(--border); border-radius: 12px; font-size: 12px; font-weight: 500; }
 .ai-advice-level { padding: 2px 10px; border: 1px dashed #b9a27c; border-radius: 12px; font-size: 12px; font-weight: 500; color: #6b5432; }
 .ai-advice-skill p { margin: 0 0 6px; font-size: 14px; }
@@ -1473,7 +1516,7 @@ a.evidence-dot:hover { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25); }
 .ai-advice-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .ai-advice-ask select { margin-left: 6px; }
 .ai-chat { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
-.ai-chat h3 { margin: 0 0 10px; font-size: 15px; }
+.ai-chat h3 { margin: 0 0 10px; }
 .ai-chat-question, .ai-chat-answer { margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radius-small); }
 .ai-chat-question { background: var(--page); }
 .ai-chat-answer { margin-left: 22px; border: 1px dashed #d6b98c; background: #fdfaf3; }
@@ -1661,7 +1704,7 @@ tbody td .icon-button, tbody td select { vertical-align: middle; }
 /* Notities (spec 058) */
 .note-new { display: grid; gap: 12px; }
 .note-new-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
-.note-new-head h2 { margin: 0; font-size: 16px; }
+.note-new-head h2 { margin: 0; }
 .note-subject { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
 .note-new select, .note-new textarea, .note-edit textarea {
   padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-small); font: inherit; font-weight: 400;
@@ -1694,7 +1737,7 @@ tbody td .icon-button, tbody td select { vertical-align: middle; }
 .note-panel-earlier { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); }
 .note-part + .note-part { margin-top: 16px; }
 .note-part-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.note-part-head h3 { margin: 0 0 6px; font-size: 14px; }
+.note-part-head h3 { margin: 0 0 6px; }
 .note-part-head a { font-size: 13px; }
 .note-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .note-items li { display: grid; gap: 2px; }
@@ -1734,7 +1777,7 @@ html.js :is(.att-top, .att-meeting, .att-card) .js-hide { display: none; }
 .card.att-card { padding: 18px 0 0; overflow: hidden; }
 .att-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 24px 14px; }
 .att-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px 5px 6px; border: 1px solid var(--border); border-radius: 999px;
-  background: var(--card); font: inherit; font-size: 13.5px; color: var(--text); text-decoration: none; cursor: pointer; }
+  background: var(--card); font: inherit; font-size: var(--text-md); color: var(--text); text-decoration: none; cursor: pointer; }
 .att-rest[hidden] { display: none; }
 .att-chip-all { padding-left: 12px; }
 .att-chip:hover { background: var(--page); }
@@ -1862,7 +1905,7 @@ tr:hover .att-early, tr.is-current .att-early, .att-early:focus, tr:hover .att-n
 .att-three { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 10px; }
 .att-picked { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; font-size: 14px; }
 .att-names { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.att-names > span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 11px; border-radius: 999px; background: #eef1ec; font-size: 13.5px; }
+.att-names > span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 11px; border-radius: 999px; background: #eef1ec; font-size: var(--text-md); }
 .att-names button, .att-pick-x { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; font: 18px/1 var(--font); color: var(--text-muted); cursor: pointer; }
 .att-names button:hover, .att-pick-x:hover { background: #dfe4dc; color: var(--text); }
 .att-dialog { width: min(860px, calc(100vw - 32px)); height: min(640px, calc(100vh - 48px)); padding: 0; overflow: hidden; border: 0; border-radius: 14px; background: var(--card); color: var(--text); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28); }
@@ -1870,7 +1913,7 @@ tr:hover .att-early, tr.is-current .att-early, .att-early:focus, tr:hover .att-n
 .att-picker { display: flex; flex-direction: column; height: 100%; font-size: 14px; }
 .card.att-picker-page { padding: 0; max-width: 620px; }
 .att-picker-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px 12px 24px; }
-.att-picker-head h2 { margin: 0; font-size: 19px; }
+.att-picker-head h2 { margin: 0; font-size: var(--text-title); }
 .att-picker-head .icon-button { font-size: 22px; line-height: 1; }
 .att-picker > .panel-message { margin: 0 24px 12px; }
 .att-picker-cols { flex: 1; min-height: 0; display: grid; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
@@ -1902,7 +1945,7 @@ label.att-pick-row:hover { background: #f4f6f1; }
 .att-picker-foot > .muted { margin-right: auto; }
 
 /* Spec 080: Feedbackverzoeken */
-.feedback-intro { margin: 0 0 14px; }
+.feedback-intro { margin: 0 0 var(--space-3); font-size: var(--text-md); }
 .feedback-kind { color: var(--text-muted); font-weight: 400; }
 /* Feedback requests often ask for no or few skills ("–"): a narrow skills column, and the room goes to
    the title and "ook aan …". Fixed widths, so the columns line up in both lists. */
@@ -1924,9 +1967,9 @@ label.att-pick-row:hover { background: #f4f6f1; }
 .feedback-done > p { padding: 0 32px 24px; }
 .feedback-steps { display: flex; gap: 8px; justify-content: flex-end; margin: -6px 0 10px; }
 .feedback-steps:empty { display: none; }
-.evaluation-left.feedback-left { padding-top: 20px; }   /* no tabs on top, as on the evaluation page: the same space as on the right */
+.evaluation-left.feedback-left { padding-top: 28px; }   /* no tabs on top, as on the evaluation page: the same space as on the right */
 .feedback-left h2 { margin: 0 0 6px; }
-.feedback-left h3 { margin: 22px 0 8px; font-size: 15px; }
+.feedback-left h3 { margin: 22px 0 8px; }
 .feedback-about { margin: 0 0 12px; }
 .feedback-goals { margin: 4px 0 0; font-size: 14px; }
 .feedback-invitees { margin: 0; padding: 0; list-style: none; max-width: 520px; }

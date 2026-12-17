@@ -37,7 +37,7 @@ Bij de eerste start zijn er 0 studenten ([gegevensmodel.md](../../docs/gegevensm
 
 ### Keuzescherm
 
-- [x] **F3 – Vier manieren.** De knop opent een eigen pagina met de vier manieren uit [gegevensmodel.md](../../docs/gegevensmodel.md#studenten-toevoegen) als keuzeopties: "Uit Portflow kiezen", "Excelbestand uploaden", "Namen typen of plakken", "CSV of Excelcellen plakken". Alleen **"Uit Portflow kiezen"** is in deze spec werkend; de andere drie tonen een uitgeschakelde kaart met het label **"Binnenkort beschikbaar"** en een korte uitleg wat de manier gaat doen.
+- [x] **F3 – Vier manieren.** De knop opent een eigen pagina met de vier manieren uit [gegevensmodel.md](../../docs/gegevensmodel.md#studenten-toevoegen) als keuzeopties: "Uit Portflow kiezen", "Excelbestand uploaden", "Namen typen of plakken", "CSV of Excelcellen plakken". Alleen **"Uit Portflow kiezen"** is in deze spec werkend; de andere drie tonen een uitgeschakelde kaart met het label **"Binnenkort beschikbaar"** en een korte uitleg wat de manier gaat doen. *Aangepast 2026-12-17:* de kaarten "Binnenkort beschikbaar" vervallen; de pagina toont alleen de manieren die werken ([spec 002](../002-app-schil/spec.md), F24).
   - Dit is een **bewuste uitzondering** op de keuze bij de schil ("geen knoppen die niets doen"): de kaarten laten zien wat er komt.
   - *Acceptatie:* de pagina toont 4 kaarten; een klik op een uitgeschakelde kaart doet niets (of toont alleen de uitleg); een klik op "Uit Portflow kiezen" opent die manier.
 - [x] **F4 – Terugnavigatie.** Vanaf het keuzescherm en vanaf de lijst van "Uit Portflow kiezen" kan de gebruiker terug naar Overzicht zonder iets toe te voegen. Niets wordt opgeslagen tenzij de gebruiker expliciet bevestigt (F11).
@@ -129,3 +129,4 @@ Gedrag dat niet uit een afbeelding blijkt:
 - 2026-11-09 – de kaart "Excelbestand uploaden" (F3) is werkend geworden met [spec 013](../013-excel-importeren/spec.md); nog twee kaarten tonen "Binnenkort beschikbaar"
 - 2026-11-10 – een vijfde kaart "Handmatig invoeren" is toegevoegd met [spec 017](../017-student-handmatig-toevoegen/spec.md)
 - 2026-11-11 – aangevuld door [spec 019](../019-eenvoudige-start/spec.md): elke ophaalronde voegt alle gedeelde studenten vanzelf toe; "Uit Portflow kiezen" blijft, voor wie extra studenten wil volgen
+- 2026-12-17 – aangepast door [spec 002](../002-app-schil/spec.md), F24: de kaarten "Binnenkort beschikbaar" vervallen

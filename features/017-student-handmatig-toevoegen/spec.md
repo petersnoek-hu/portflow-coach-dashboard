@@ -21,7 +21,7 @@ Als **coach** of **gildemeester** wil ik één student met de hand toevoegen, me
 
 ## Functionele eisen
 
-- [x] **F1 – Kaart.** Op de pagina Studenten toevoegen ([spec 004](../004-studenten-toevoegen/spec.md), F3) komt een **extra kaart "Handmatig invoeren"** ("Voeg één student toe en vul meteen zijn gegevens in."), naast de bestaande kaarten. De kaarten "Namen typen of plakken" en "CSV of Excelcellen plakken" blijven "Binnenkort beschikbaar".
+- [x] **F1 – Kaart.** Op de pagina Studenten toevoegen ([spec 004](../004-studenten-toevoegen/spec.md), F3) komt een **extra kaart "Handmatig invoeren"** ("Voeg één student toe en vul meteen zijn gegevens in."), naast de bestaande kaarten. De kaarten "Namen typen of plakken" en "CSV of Excelcellen plakken" blijven "Binnenkort beschikbaar" (vervallen op 2026-12-17, [spec 002](../002-app-schil/spec.md), F24).
   - *Acceptatie:* de pagina toont vijf kaarten; "Handmatig invoeren" opent het formulier van F2.
 - [x] **F2 – Formulier.** Een pagina **"Student toevoegen"** met dezelfde velden en keuzes als Student bewerken ([spec 011](../011-student-bewerken/spec.md) F2, met het blok Gildes van [spec 016](../016-gildes-van-een-student/spec.md) F4 en Notities), leeg. Alleen de **naam** is verplicht; dezelfde controles als bij bewerken ([spec 011](../011-student-bewerken/spec.md), F5). Het blok Portflow en de knop "Student niet meer volgen" staan er niet bij.
   - *Acceptatie:* het formulier toont naam, studentnummer, semester, startdatum, project, invulling, rol in de squad, gildes (met gildemeester), coach en notities; een lege naam wordt geweigerd met "Vul een naam in." en de andere velden blijven ingevuld.
@@ -61,3 +61,4 @@ Geen eigen ontwerp: het formulier van Student bewerken, met de titel "Student to
 - 2026-11-10 – spec aangemaakt op verzoek van de gebruiker; antwoorden verwerkt; status uitgewerkt
 - 2026-11-10 – gebouwd en getest (unit tests en in de browser); status klaar
 - 2026-11-11 – aangepast door [spec 026](../026-eigen-kolommen-bewerken/spec.md): ook hier het blok Eigen kolommen
+- 2026-12-17 – aangepast door [spec 002](../002-app-schil/spec.md), F24: de kaarten "Binnenkort beschikbaar" vervallen

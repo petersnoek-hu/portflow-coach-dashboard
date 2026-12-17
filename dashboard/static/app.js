@@ -2028,7 +2028,7 @@ const live = (() => {
   document.querySelector("[data-att-new]")?.addEventListener("click", (event) => {
     event.preventDefault();
     const link = event.currentTarget;
-    panel.querySelector("h2").textContent = "Nieuwe bijeenkomst";
+    panel.querySelector("h2").textContent = "Bijeenkomst toevoegen";
     panel.querySelector(".side-panel-body").textContent = "Laden…";
     panel.hidden = false;
     fetch(link.href, { headers: asFetch })

@@ -19,10 +19,10 @@
 {% if feedback_off %}
 <section class="card"><p>Feedbackverzoeken staan uit. Je zet ze aan bij <a href="{{ url_for('pages.settings') }}#feedbackverzoeken">Instellingen › Feedbackverzoeken</a>.</p></section>
 {% else %}
-<p class="muted feedback-intro">Studenten vroegen jou in Portflow om feedback. Je antwoord gaat pas naar Portflow als jij op Versturen klikt.</p>
-
 <section class="card to-review feedback-list" aria-labelledby="feedback-open-title" data-live="feedback-open">
   <h2 id="feedback-open-title">Open{% if open_items %} <span class="muted">· {{ open_items|length }}</span>{% endif %}</h2>
+  {# Spec 002, F24: the explanation in the card, not above it, so the first card starts where it does on every page. #}
+  <p class="muted feedback-intro">Studenten vroegen jou in Portflow om feedback. Je antwoord gaat pas naar Portflow als jij op Versturen klikt.</p>
   {% if open_items %}
   <ul class="to-review-list">
     {% for r in open_items %}

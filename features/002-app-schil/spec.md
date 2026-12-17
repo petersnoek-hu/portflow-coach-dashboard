@@ -1,7 +1,7 @@
 # 002 – Basisapplicatie en schil
 
 **Status:** klaar <!-- idee | uitgewerkt | in bouw | klaar -->
-**Laatst bijgewerkt:** 2026-11-11
+**Laatst bijgewerkt:** 2026-12-17
 
 ## Doel
 
@@ -50,7 +50,7 @@ Dit is de eerste code van het project. De technische keuzes staan in [architectu
   - er is geen uitlegzin bij de titel;
   - het **Overzicht** toont alleen "Overzicht": geen datum, geen begroeting, en boven de tabel geen subkop "Studentenoverzicht";
   - het hele kruimelpad heeft één lettergrootte en staat op één lijn; "Beheer", de scheidingstekens en een link terug zijn gedempt grijs, de huidige pagina is donker en halfvet. Geen hoofdletters;
-  - de **primaire knop** van een pagina (bijvoorbeeld "+ Student toevoegen", "+ Nieuw project") staat op de Beheer-pagina's rechts in de beheerbalk ([spec 027](../027-beheerbalk/spec.md)); op het Overzicht rechts in de werkbalk boven de tabel; anders rechtsboven de inhoud.
+  - de **primaire knop** van een pagina (bijvoorbeeld "+ Student toevoegen", "+ Project toevoegen") staat op de Beheer-pagina's rechts in de beheerbalk ([spec 027](../027-beheerbalk/spec.md)); op het Overzicht rechts in de werkbalk boven de tabel; anders rechtsboven de inhoud.
   - *Acceptatie:* op Semesters toont de bovenbalk "Beheer › Semesters", op Instellingen alleen "Instellingen", op Student bewerken "Beheer › Studenten › Student bewerken" met "Studenten" als link; er staat geen grote kop en geen uitleg boven de inhoud; op Overzicht staat "+ Student toevoegen" in de werkbalk, op Studenten in de beheerbalk.
 
 - [x] **F9 – Lege pagina's.** Bovenaan de inhoud staat een korte, vriendelijke tekst over wat daar komt, bijvoorbeeld "Hier komt het studentenoverzicht."
@@ -90,6 +90,29 @@ Dit is de eerste code van het project. De technische keuzes staan in [architectu
   - *Acceptatie:* de schil lijkt op de zijbalk en bovenbalk in de ontwerpen; in de netwerkverzoeken van de browser staan alleen verzoeken naar `127.0.0.1`.
 - [x] **F15 – Schermbreedte.** Gebouwd voor laptop en groter (vanaf ongeveer 1280 pixels). Op smallere schermen blijft de zijbalk staan en scrolt de inhoud horizontaal.
   - *Acceptatie:* bij 1280 pixels breed past de schil zonder horizontale scrollbalk.
+- [x] **F19 – Eén opmaak voor alle formuliervelden** (2026-12-17, uit de usabilitytest). Elk tekstveld, elke keuzelijst en elk tekstvak in de inhoud en in een zijpaneel heeft dezelfde opmaak: lichte rand, afgeronde hoeken (8 px), binnenruimte 8 × 10 px en de letter van de pagina. Die opmaak staat op één plek in de CSS en hangt niet af van de naam van het veld; een pagina past hoogstens de breedte of de grootte aan. Vinkjes, keuzerondjes, kleurkiezers en schuifregelaars vallen erbuiten.
+  - *Acceptatie:* op geen enkele pagina heeft een veld de kale browseropmaak (grijze rand, rechte hoeken, kleinere letter), ook niet Beroepsrol bij *Gilde bewerken*, *Automatisch verversen* en de AI-velden in Instellingen en de AI-dienst op de evaluatiepagina. Velden die al goed waren, veranderen niet van maat of plaats.
+- [x] **F20 – Vaste maten voor tekst en witruimte** (2026-12-17). De maten staan als variabelen in `:root` van de CSS en in [design-system.md](../../docs/design-system.md#maten) en nieuwe regels gebruiken ze:
+  - **tekst:** kruimelpad 22 px, kop van een kaart (h2) 20 px, titel van een kaart in een raster, een zijpaneel of een sectie van Instellingen 18 px, subkop (h3) 16 px halfvet, gewone tekst 15 px, kleinere tekst 14, 13 en 12 px;
+  - **witruimte:** 4, 8, 12, 16, 24 en 32 px; 24 px tussen kaarten, 32 px boven een nieuw onderdeel binnen een kaart; binnenmarge van een kaart 28 × 32 px.
+  - *Acceptatie:* elke h3 in de inhoud is 16 px halfvet; de kop van een kaart is overal 20 px (ook "Nieuwe notitie", de lege toestand van Kolommen en de lijsten op Keuzelijsten); er zijn geen tussenmaten meer als 12,5, 13,5, 17 of 19 px.
+- [x] **F21 – Detailpagina's met dezelfde binnenmarge** (2026-12-17). De kaarten op de evaluatiepagina en op een feedbackverzoek hebben dezelfde binnenmarge als alle andere kaarten (28 × 32 px; links bovenaan staan de tabbladen in die ruimte). De onderste marge van 24 px blijft, omdat de twee delen het venster vullen ([spec 055](../055-evaluatie-invullen/spec.md)).
+  - *Acceptatie:* links en rechts op de evaluatiepagina begint de tekst 32 px van de rand van de kaart, net als op Overzicht.
+- [x] **F22 – Rust op de studentpagina en in Instellingen** (2026-12-17).
+  - Op de studentpagina staan "Evaluaties per week" en "Bewijsstukken per vaardigheid" 32 px onder het onderdeel erboven.
+  - In Instellingen staan de secties 24 px uit elkaar, zoals alle kaarten, en de groepen ("Verbinding", "Weergave", …) 40 px.
+  - Bij *Automatisch verversen* staat de keuzelijst op een eigen regel met het label "Hoe vaak", met de uitleg eronder; de uitleg bij een vinkje staat op een eigen regel onder het vinkje.
+  - *Acceptatie:* "Evaluaties per week" raakt de regel "Assessment" niet meer; in Instellingen staat de keuzelijst "elk uur" niet meer midden in een zin.
+- [x] **F23 – Kruimelpad houdt de huidige pagina leesbaar** (2026-12-17). Is er te weinig ruimte, dan worden eerst de ouders in het kruimelpad afgekapt met "…" ("Evaluati… › Luca Klo… › product evaluatie"), de huidige pagina pas als die langer is dan 70% van het pad. Op schermen tot 1400 pixels breed zijn de knoppen voor de Portflow-status en Verversen 200 in plaats van 260 pixels breed; hun onderregel wordt dan eerder afgekapt.
+  - *Acceptatie:* op 1280 pixels breed staat op een evaluatiepagina "product evaluatie" volledig in de bovenbalk.
+- [x] **F24 – Gelijke onderdelen gelijk** (2026-12-17).
+  - **Knoppen:** op een kaart en in een tabelrij altijd de compacte knop (Bewerken, Verwijderen), ook op Gildes, Gildemeesters en Coaches; de grote knop is voor de primaire knop en voor formulieren.
+  - **Toevoegknoppen** heten "+ … toevoegen": "+ Project toevoegen", "+ Kolom toevoegen" en "+ Bijeenkomst toevoegen" (was "+ Nieuw project", "+ Nieuwe kolom", "+ Nieuwe bijeenkomst"); de pagina's heten "Project toevoegen", "Kolom toevoegen" en "Bijeenkomst toevoegen".
+  - **Beheerkaarten:** de projectkaart is opgebouwd als de andere beheerkaarten: het aantal studenten in een grijze regel onder de naam, daaronder de avatars, zonder scheidingslijn. Labels als "Ook coach", "Ook gildemeester", "Jij" en "Telt niet mee" staan altijd op een eigen regel onder de naam.
+  - **Geen dubbele of lege onderdelen:** op een lege pagina Kolommen staat de knop alleen in de lege toestand; Studenten toevoegen toont alleen de manieren die werken (de kaarten "Binnenkort beschikbaar" vervallen); de uitlegzin van Feedbackverzoeken staat in de kaart Open in plaats van erboven.
+  - Niet veranderd: het menu-item "Feedback" en de paginatitel "Feedbackverzoeken" blijven verschillend, zoals gekozen in [spec 080](../080-feedbackverzoeken/spec.md).
+  - *Acceptatie:* Bewerken en Verwijderen zijn op alle beheerkaarten even groot (32 px); op Coaches staat "Ook gildemeester" bij iedereen op dezelfde hoogte; op Feedbackverzoeken begint de eerste kaart even hoog als op Evaluaties.
+
 - [x] **F16 – Logo in de terminal.** Bij het starten toont de terminal het ASCII-logo uit de console-app, met "coach dashboard" en het adres van de app.
   - *Acceptatie:* `python app.py` toont het logo en `http://127.0.0.1:5050`.
 
@@ -149,3 +172,5 @@ Dit is de eerste code van het project. De technische keuzes staan in [architectu
 - 2026-12-07 – F17: Instellingen staat niet meer in de zijbalk maar in het gebruikersmenu; de zijbalk kan inklappen ([spec 061](../061-zijbalk-inklappen/spec.md))
 - 2026-12-07 – F5: het kopje "Werkruimte" vervalt ([spec 061](../061-zijbalk-inklappen/spec.md), F8)
 - 2026-12-07 – de content heeft geen maximale breedte meer ([spec 061](../061-zijbalk-inklappen/spec.md))
+- 2026-12-17 – usabilitytest op een kopie van de productiedatabase: alle schermen bekeken op 1440 en 1280 pixels en doorgemeten op lettergrootte, witruimte en componenten. F19–F24 toegevoegd met de verbetertips die de gebruiker goedkeurde; F8: de voorbeeldknop heet nu "+ Project toevoegen"
+- 2026-12-17 – F19–F24 gebouwd. F19: één regel met `:where()` (specificiteit 0) in plaats van de opmaak per veldnaam; vóór en na gemeten op 34 pagina's (1538 velden): alleen de 7 kale velden veranderden. F20: variabelen in `:root`, koppen en tussenmaten op de schaal gebracht. F23: ouders krimpen eerst, titel krimpt niet (tot 70%). Tests aangepast voor de nieuwe knopnamen en de vervallen kaarten "Binnenkort beschikbaar"; alle 1340 tests slagen. In de browser gecontroleerd op 1440 en 1280 pixels. Bestaande regels gebruiken de nieuwe maten nog niet overal; dat gebeurt bij de volgende wijziging van een onderdeel
